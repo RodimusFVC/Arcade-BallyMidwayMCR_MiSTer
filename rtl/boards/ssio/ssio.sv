@@ -35,8 +35,8 @@ module ssio
     // the shared sound Z80 (pool slot z80_1) and the two shared AYs
     output chip_pool_pkg::z80r_i_t z80_1_i,
     input  chip_pool_pkg::z80r_o_t z80_1_o,
-    output chip_pool_pkg::ay_i_t   [1:0] ay_i,
-    input  chip_pool_pkg::ayio_o_t [1:0] ay_o,
+    output chip_pool_pkg::ay8910_i_t [1:0] ay_i,
+    input  chip_pool_pkg::ay8910_o_t [1:0] ay_o,
 
     output     [13:0] rom2_a,
     input       [7:0] rom2_d,
@@ -55,6 +55,8 @@ module ssio
 );
 
     wire cpu_reset = reset | ~run;
+
+    localparam integer AY_GAIN = 21;    // output level, in 1/64 of the AY's full scale
 
     // ------------------------------------------------------------ 50 kHz period, /SINT
     reg  [7:0] per;                 // 0-159 at 8 MHz
@@ -104,8 +106,10 @@ module ssio
     wire ay_bc1  = (wr && A[1:0] == 2'd0) || (rd && A[1:0] == 2'd1);
     assign ay_i[0].ce = ce_cpu;  assign ay_i[0].bdir = ay0_cs && ay_bdir; assign ay_i[0].bc1 = ay0_cs && ay_bc1;
     assign ay_i[1].ce = ce_cpu;  assign ay_i[1].bdir = ay1_cs && ay_bdir; assign ay_i[1].bc1 = ay1_cs && ay_bc1;
-    assign ay_i[0].din = dout;   assign ay_i[0].ioa_in = 8'hFF; assign ay_i[0].iob_in = 8'hFF;
-    assign ay_i[1].din = dout;   assign ay_i[1].ioa_in = 8'hFF; assign ay_i[1].iob_in = 8'hFF;
+    assign ay_i[0].din = dout;   assign ay_i[0].ioa_in = 8'hFF; assign ay_i[0].iob_in = 8'hFF; assign ay_i[0].ym = 1'b0;
+    assign ay_i[1].din = dout;   assign ay_i[1].ioa_in = 8'hFF; assign ay_i[1].iob_in = 8'hFF; assign ay_i[1].ym = 1'b0;
+    assign ay_i[0].rst = reset;  assign ay_i[0].sel = 1'b1;     assign ay_i[0].bc2 = 1'b1;
+    assign ay_i[1].rst = reset;  assign ay_i[1].sel = 1'b1;     assign ay_i[1].bc2 = 1'b1;
 
     reg [7:0] di;
     always @(*) begin
@@ -122,6 +126,7 @@ module ssio
 
     assign z80_1_i.reset_n = ~cpu_reset;
     assign z80_1_i.ce      = ce_cpu & ~pause;
+    assign z80_1_i.wait_n  = 1'b1;
     assign z80_1_i.int_n   = ~sint_cnt[6];
     assign z80_1_i.nmi_n   = 1'b1;
     assign z80_1_i.di      = di;
@@ -135,9 +140,15 @@ module ssio
     wire [3:0] vol_in [6];
     assign vol_in[0] = ay_o[0].ioa_out[3:0]; assign vol_in[1] = ay_o[0].ioa_out[7:4]; assign vol_in[2] = ay_o[0].iob_out[3:0];
     assign vol_in[3] = ay_o[1].ioa_out[3:0]; assign vol_in[4] = ay_o[1].ioa_out[7:4]; assign vol_in[5] = ay_o[1].iob_out[3:0];
-    wire [7:0] ch_in [6];
-    assign ch_in[0] = ay_o[0].a; assign ch_in[1] = ay_o[0].b; assign ch_in[2] = ay_o[0].c;
-    assign ch_in[3] = ay_o[1].a; assign ch_in[4] = ay_o[1].b; assign ch_in[5] = ay_o[1].c;
+    // per-channel level 0..256: the AY's output value with the default curve's -4096 offset removed (32768 = 1.0)
+    wire [8:0] ch_in [6];
+    genvar gc;
+    generate
+        for (gc = 0; gc < 3; gc = gc + 1) begin : g_ch
+            assign ch_in[gc]     = 9'((ay_o[0].ch_val[16*gc +: 16] + 16'sd4096) >>> 6);
+            assign ch_in[gc + 3] = 9'((ay_o[1].ch_val[16*gc +: 16] + 16'sd4096) >>> 6);
+        end
+    endgenerate
 
     // gated 2-pole low-pass per channel, state-variable form at 8 MHz: k = 1/128 (~10 kHz), Q = 1
     reg  [3:0]         vcnt [6];
@@ -155,7 +166,7 @@ module ssio
                     vcnt[i] <= vcnt[i] - 4'd1;
                 if (vcnt[i] == 4'd0) begin : track         // 4016 closed: the filter follows its input
                     reg signed [19:0] x;
-                    x = {4'd0, ch_in[i], 8'd0};
+                    x = 20'(($signed({3'd0, ch_in[i], 8'd0}) * AY_GAIN) >>> 6);     // AY_GAIN / 64
                     lp[i] <= lp[i] + (bp[i] >>> 7);
                     bp[i] <= bp[i] + ((x - lp[i] - bp[i]) >>> 7);
                 end

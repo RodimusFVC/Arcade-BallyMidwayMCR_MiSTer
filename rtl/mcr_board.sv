@@ -133,24 +133,15 @@ module mcr_board
     assign z80_1_o.m1_n = z80_1_m1_n;     assign z80_1_o.mreq_n = z80_1_mreq_n; assign z80_1_o.iorq_n = z80_1_iorq_n;
     assign z80_1_o.rd_n = z80_1_rd_n;     assign z80_1_o.wr_n = z80_1_wr_n;     assign z80_1_o.rfsh_n = z80_1_rfsh_n;
 
-    // AY-3-8910 x2: SSIO (AY0 left, AY1 right)
-    chip_pool_pkg::ay_i_t   [1:0] ssio_ay_i, ay_i;
-    chip_pool_pkg::ayio_o_t [1:0] ay_o;
+    // AY-3-8910 x2: SSIO (AY0 left, AY1 right; default output tables = 1 kOhm loads, no port read callbacks)
+    chip_pool_pkg::ay8910_i_t [1:0] ssio_ay_i, ay_i;
+    chip_pool_pkg::ay8910_o_t [1:0] ay_o;
     assign ay_i = ssio_ay_i;
 
     genvar ai;
     generate
         for (ai = 0; ai < 2; ai = ai + 1) begin : g_ay
-            wire [7:0] dout, a, b, c, ioa, iob;
-            wire [9:0] snd;
-            jt49_bus ay
-            (
-                .rst_n(~reset), .clk(clk), .clk_en(ay_i[ai].ce), .bdir(ay_i[ai].bdir), .bc1(ay_i[ai].bc1), .din(ay_i[ai].din), .sel(1'b1),
-                .dout(dout), .sound(snd), .A(a), .B(b), .C(c), .sample(),
-                .IOA_in(ay_i[ai].ioa_in), .IOA_out(ioa), .IOB_in(ay_i[ai].iob_in), .IOB_out(iob)
-            );
-            assign ay_o[ai].dout = dout; assign ay_o[ai].a = a; assign ay_o[ai].b = b; assign ay_o[ai].c = c;
-            assign ay_o[ai].ioa_out = ioa; assign ay_o[ai].iob_out = iob; assign ay_o[ai].sound = snd;
+            ay8910sv_fleet ay (.clk(clk), .i(ay_i[ai]), .o(ay_o[ai]));
         end
     endgenerate
 

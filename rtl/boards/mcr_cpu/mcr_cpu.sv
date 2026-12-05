@@ -323,6 +323,7 @@ module mcr_cpu
 
     assign z80_0_i.reset_n = ~cpu_reset;
     assign z80_0_i.ce      = ce_cpu & ~pause;
+    assign z80_0_i.wait_n  = 1'b1;
     assign z80_0_i.int_n   = ctc_int_n;
     assign z80_0_i.nmi_n   = 1'b1;
     assign z80_0_i.di      = di;
