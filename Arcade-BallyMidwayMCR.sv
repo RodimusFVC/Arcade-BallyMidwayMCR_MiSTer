@@ -42,8 +42,6 @@ wire        ioctl_upload_req;
 wire  [7:0] ioctl_din;
 wire        ioctl_wr;
 wire  [7:0] ioctl_index;
-// ART-2026-10-25: original below (the artwork download needs hps_io's full 27-bit address)
-// wire [24:0] ioctl_addr;
 wire [26:0] ioctl_addr27;                     // hps_io's full address: the artwork download can pass 32 MB
 wire [24:0] ioctl_addr = ioctl_addr27[24:0];  // every other ioctl user
 wire  [7:0] ioctl_dout;
@@ -125,9 +123,6 @@ wire vert_view = game_vert & ~status[12];
 
 wire [1:0] ar = status[9:8];
 
-// ART-2026-10-25: originals below (artwork framebuffer on HDMI: square canvas pixels)
-// assign VIDEO_ARX = (!ar) ? (vert_view ? 12'd3 : 12'd4) : (ar - 1'd1);
-// assign VIDEO_ARY = (!ar) ? (vert_view ? 12'd4 : 12'd3) : 12'd0;
 wire        art_fb;
 wire        art_wait, art_avail;
 wire [11:0] art_cw, art_ch;
@@ -140,18 +135,13 @@ localparam CONF_STR = {
 	"MCR;;",
 	"P1,Video Options;",
 	"P1O89,Aspect Ratio,Original,Full screen,[ARC1],[ARC2];",
-	"P1OC,Orientation,Vert,Horz;",   // ART-2026-10-25: status[12] was used with no OSD entry
+	"P1OC,Orientation,Vert,Horz;",
 	"P1OB,HDMI Flip,Off,On;",
 	"P1OM,CRT Flip,Off,On;",
 	"P1O[40:37],H Position (CRT),0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"P1O[44:41],V Position (CRT),0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"P1OGI,Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
 	"-;",
-	// ART-2026-10-25: originals below. Menu mask: H1 page (no dial and no artwork), H2 artwork, H3 dial
-	// "H1P2,Game Options;",
-	// "H1P2O[47:45],Dial Sensitivity,1.0x,0.75x,0.5x,0.25x,0.125x,1.25x,1.5x,2.0x;",
-	// "H1P2O[48],Dial Direction,Normal,Reversed;",
-	// "H1P2O[49],Analog Stick as Dial,Rate,Wheel;",
 	"H1P2,Game Options;",
 	"H2P2-,Artwork (MAME layout views);",
 	"H2P2O[53:50],View,Off,View 1,View 2,View 3,View 4,View 5,View 6,View 7,View 8,View 9,View 10,View 11,View 12,View 13,View 14,View 15;",
@@ -200,8 +190,6 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 
 	.buttons(buttons),
 	.status(status),
-	// ART-2026-10-25: original below
-	// .status_menumask({no_analog, direct_video}),
 	.status_menumask({no_analog, ~art_avail, no_analog & ~art_avail, direct_video}),
 
 	.ioctl_download(ioctl_download),
@@ -209,9 +197,6 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 	.ioctl_upload_req(ioctl_upload_req),
 	.ioctl_din(ioctl_din),
 	.ioctl_wr(ioctl_wr),
-	// ART-2026-10-25: originals below
-	// .ioctl_addr(ioctl_addr),
-	// .ioctl_wait(1'b0),
 	.ioctl_addr(ioctl_addr27),
 	.ioctl_dout(ioctl_dout),
 	.ioctl_index(ioctl_index),
@@ -266,82 +251,9 @@ wire reset = RESET | status[0] | buttons[1] | ioctl_download | ~locked;
 
 ///////////////////         Keyboard           //////////////////
 
-// CTL-2026-10-24: original block commented out below (replaced by rtl/mister_custom/controllers.sv modules after it)
-// reg kb_up = 0, kb_down = 0, kb_left = 0, kb_right = 0;
-// reg kb_b1 = 0, kb_b2 = 0;
-// reg kb_coin1 = 0, kb_coin2 = 0, kb_start1 = 0, kb_start2 = 0, kb_pause = 0, kb_service = 0, kb_tilt = 0, kb_service1 = 0;
-// reg kb_keyin = 0, kb_keyout = 0, kb_payout = 0, kb_door1o = 0, kb_door1l = 0, kb_door2o = 0, kb_door2l = 0;   // Draw Poker
-//
-// wire       pressed = ~ps2_key[9];
-// wire [7:0] code    = ps2_key[7:0];
-//
-// always @(posedge CLK_SYS) begin
-// 	reg old_state;
-// 	old_state <= ps2_key[10];
-// 	if (old_state != ps2_key[10]) begin
-// 		case (code)
-// 			'h16: kb_start1   <= pressed; // 1
-// 			'h1E: kb_start2   <= pressed; // 2
-// 			'h2E: kb_coin1    <= pressed; // 5
-// 			'h36: kb_coin2    <= pressed; // 6
-// 			'h46: kb_service  <= pressed; // 9 (test switch)
-// 			'h06: kb_service  <= pressed; // F2
-// 			'h3E: kb_service1 <= pressed; // 8 (service credit)
-// 			'h2C: kb_tilt     <= pressed; // T
-// 			'h4D: kb_pause    <= pressed; // P
-// 			'h15: kb_keyin    <= pressed; // Q  (MAME defaults for Draw Poker's keys and doors)
-// 			'h1D: kb_keyout   <= pressed; // W
-// 			'h25: kb_payout   <= pressed; // 4
-// 			'h1C: kb_door1o   <= pressed; // A
-// 			'h1B: kb_door1l   <= pressed; // S
-// 			'h23: kb_door2o   <= pressed; // D
-// 			'h2B: kb_door2l   <= pressed; // F
-//
-// 			'h75: kb_up       <= pressed; // up
-// 			'h72: kb_down     <= pressed; // down
-// 			'h6B: kb_left     <= pressed; // left
-// 			'h74: kb_right    <= pressed; // right
-// 			'h14: kb_b1       <= pressed; // ctrl
-// 			'h11: kb_b2       <= pressed; // alt
-// 		endcase
-// 	end
-// end
-// CTL2-2026-10-25: v1 keyboard + local extra-key block commented out below (now ctl_keyboard's extra-key table)
-// // CTL-2026-10-24: keyboard via ctl_keyboard (keys act on press; the old ~ps2_key[9] acted on release).
-// // kb: [0] up [1] down [2] left [3] right [4] ctrl [5] alt [6] 1 [7] 2 [8] 5 [9] 6 [10] 9 [11] T [12] P
-// wire [12:0] kb;
-// ctl_keyboard u_kb(.clk(CLK_SYS), .ps2_key(ps2_key), .kb(kb));
-// wire kb_up    = kb[0];
-// wire kb_down  = kb[1];
-// wire kb_left  = kb[2];
-// wire kb_right = kb[3];
-// wire kb_pause = kb[12];
-// // MCR's extra keys stay local (same on-press polarity): 9 and F2 share the test switch (the last key event wins,
-// // as before), 8 service credit, Draw Poker's keys and doors (MAME defaults)
-// reg kb_service = 0, kb_service1 = 0;
-// reg kb_keyin = 0, kb_keyout = 0, kb_payout = 0, kb_door1o = 0, kb_door1l = 0, kb_door2o = 0, kb_door2l = 0;
-// reg kbx_old_state = 1'b0;
-// always @(posedge CLK_SYS) begin
-// 	kbx_old_state <= ps2_key[10];
-// 	if (kbx_old_state != ps2_key[10]) begin
-// 		case (ps2_key[7:0])
-// 			8'h46: kb_service  <= ps2_key[9]; // 9 (test switch)
-// 			8'h06: kb_service  <= ps2_key[9]; // F2
-// 			8'h3E: kb_service1 <= ps2_key[9]; // 8 (service credit)
-// 			8'h15: kb_keyin    <= ps2_key[9]; // Q
-// 			8'h1D: kb_keyout   <= ps2_key[9]; // W
-// 			8'h25: kb_payout   <= ps2_key[9]; // 4
-// 			8'h1C: kb_door1o   <= ps2_key[9]; // A
-// 			8'h1B: kb_door1l   <= ps2_key[9]; // S
-// 			8'h23: kb_door2o   <= ps2_key[9]; // D
-// 			8'h2B: kb_door2l   <= ps2_key[9]; // F
-// 			default: ;
-// 		endcase
-// 	end
-// end
 // controllers.sv ctl_keyboard (keys act on press): kb [0] up [1] down [2] left [3] right [4] ctrl [5] alt [6] 1 [7] 2
 // [8] 5 [9] 6 [10] 9 [11] T [12] P; kbx [0] 9 / F2 test switch (last key event wins), [1] 8 service credit, Draw Poker
-// (MAME defaults) [2] Q key in, [3] W key out, [4] 4 payout, [5] A door 1 open, [6] S door 1 lock, [7] D door 2 open,
+// (default keys) [2] Q key in, [3] W key out, [4] 4 payout, [5] A door 1 open, [6] S door 1 lock, [7] D door 2 open,
 // [8] F door 2 lock
 wire [12:0] kb;
 wire  [8:0] kbx;
@@ -366,68 +278,18 @@ wire [3:0] dir1_raw = {joystick_0[3] | kb_up, joystick_0[2] | kb_down, joystick_
 wire [3:0] dir2_raw = joystick_1[3:0];
 wire [3:0] dir1, dir2;   // {U, D, L, R}
 
-// CTL-2026-10-24: original block commented out below (replaced by rtl/mister_custom/controllers.sv modules after it)
-// joy4way joy4way_1(.clk(CLK_SYS), .en(game_flags[0]), .in(dir1_raw), .out(dir1));
-// joy4way joy4way_2(.clk(CLK_SYS), .en(game_flags[0]), .in(dir2_raw), .out(dir2));
-// CTL-2026-10-24: 4-way restriction via ctl_joy4way (MRA byte 1 bit 0)
+// 4-way restriction via ctl_joy4way (MRA byte 1 bit 0)
 ctl_joy4way u_joy4way_1(.clk(CLK_SYS), .en(game_flags[0]), .in(dir1_raw), .out(dir1));
 ctl_joy4way u_joy4way_2(.clk(CLK_SYS), .en(game_flags[0]), .in(dir2_raw), .out(dir2));
 
 wire m_pause = joystick_0[11] | kb_pause;
 
-// CTL-2026-10-24: original block commented out below (replaced by rtl/mister_custom/controllers.sv modules after it)
-// // right analog stick as 4 directions {U, D, L, R}: the dominant axis past half deflection (a 4-way stick)
-// wire [3:0] rs_dir [2];
-// genvar rsi;
-// generate
-// 	for (rsi = 0; rsi < 2; rsi = rsi + 1) begin : g_rs
-// 		wire signed [7:0] x = rstick[rsi][7:0], y = rstick[rsi][15:8];
-// 		wire [7:0] ax = x[7] ? -x : x, ay = y[7] ? -y : y;
-// 		wire       h  = (ax >= ay), on = (h ? ax : ay) >= 8'd64;
-// 		assign rs_dir[rsi] = {on && !h && y[7], on && !h && !y[7], on && h && x[7], on && h && !x[7]};
-// 	end
-// endgenerate
-// CTL-2026-10-24: right analog stick as 4 directions {U, D, L, R} via ctl_stick_dirs MODE 1 (dominant axis >= 64)
+// Right analog stick as 4 directions {U, D, L, R} via ctl_stick_dirs MODE 1 (dominant axis >= 64)
 wire [3:0] rs_dir [2];
 ctl_stick_dirs #(.MODE(1), .THRESH(7'd64)) u_rs_dir0(.stick(rstick[0]), .dir(rs_dir[0]));
 ctl_stick_dirs #(.MODE(1), .THRESH(7'd64)) u_rs_dir1(.stick(rstick[1]), .dir(rs_dir[1]));
 
-// CTL-2026-10-24: original block commented out below (replaced by rtl/mister_custom/controllers.sv modules after it)
-// // control ids used by the MRA input map (tools/mra_cfg.py; Gottlieb numbering, extended for MCR)
-// wire [63:0] ctl =
-// {
-// 	4'd0,                                           // 63-60 reserved
-// 	kb_door2l, kb_door2o, kb_door1l, kb_door1o,     // 59-56 Draw Poker doors (lock / open)
-// 	kb_payout, kb_keyout, kb_keyin,                 // 55-53 Draw Poker payout, key out, key in
-// 	joystick_0[15:14],                              // 52-51 P1 Btn 8-7
-// 	joystick_3[5:4],                                // 50-49 P4 Btn 2-1
-// 	joystick_2[5],                                  // 48 P3 Btn 2
-// 	kb_service1,                                    // 47 service credit
-// 	1'b0,                                           // 46 reserved
-// 	joystick_3[9],                                  // 45 start 4
-// 	joystick_3[8],                                  // 44 coin 4
-// 	joystick_2[9],                                  // 43 start 3
-// 	joystick_2[4],                                  // 42 P3 Btn 1
-// 	joystick_2[0], joystick_2[1], joystick_2[2], joystick_2[3],   // 41 P3 R, 40 L, 39 D, 38 U
-// 	2'd0,                                           // 37-36 reserved
-// 	joystick_1[13:12],                              // 35-34 P2 Btn 6-5
-// 	joystick_0[13:12],                              // 33-32 P1 Btn 6-5
-// 	rs_dir[1][0], rs_dir[1][1], rs_dir[1][2], rs_dir[1][3],   // 31 P2 right stick R, 30 L, 29 D, 28 U
-// 	rs_dir[0][0], rs_dir[0][1], rs_dir[0][2], rs_dir[0][3],   // 27 P1 right stick R, 26 L, 25 D, 24 U (Wacko fire)
-// 	joystick_2[8],                                  // 23 coin 3
-// 	kb_service,                                     // 22 service (test switch)
-// 	kb_tilt,                                        // 21 tilt
-// 	joystick_0[10] | joystick_1[10] | joystick_1[9] | kb_start2,   // 20 start 2 (pad 2's Start is Start 2P)
-// 	joystick_0[9]  | kb_start1,                     // 19 start 1
-// 	joystick_1[8]  | kb_coin2,                      // 18 coin 2
-// 	joystick_0[8]  | kb_coin1,                      // 17 coin 1
-// 	joystick_1[7:4],                                // 16-13 P2 Btn 4-1
-// 	dir2[0], dir2[1], dir2[2], dir2[3],             // 12 R, 11 L, 10 D, 9 U
-// 	joystick_0[7:6], joystick_0[5] | kb_b2, joystick_0[4] | kb_b1,   // 8-5 P1 Btn 4-1
-// 	dir1[0], dir1[1], dir1[2], dir1[3],             // 4 R, 3 L, 2 D, 1 U
-// 	1'b0                                            // 0 none
-// };
-// CTL-2026-10-24: control ids 0-23 and 32-35 via ctl_ids; id 22 keeps MCR's 9 / F2 test switch; ids 24-31 and 36+
+// Control ids 0-23 and 32-35 via ctl_ids; id 22 keeps MCR's 9 / F2 test switch; ids 24-31 and 36+
 // stay core-specific (tools/mra_cfg.py numbering)
 /* verilator lint_off UNUSED */
 wire [35:0] ids;                                    // ids[22] (9 only) replaced by kb_service (9 or F2)
@@ -465,52 +327,12 @@ always @(posedge CLK_SYS) begin
 		dip_sw[ioctl_addr[2:0]] <= ioctl_dout;
 end
 
-// CTL-2026-10-24: original block commented out below (replaced by rtl/mister_custom/controllers.sv modules after it)
-// reg [7:0] in_port[8];
-// always @(posedge CLK_SYS) begin
-// 	for (int p = 0; p < 8; p++)
-// 		for (int b = 0; b < 8; b++)
-// 			in_port[p][b] <= (port_dip[p][7] ? port_idle[p][b] : dip_sw[port_dip[p][2:0]][dip_bit[p*8 + b]]) ^ ctl[in_map[p*8 + b]];
-// end
-// CTL2-2026-10-25: v1 port_base generate commented out below (now ctl_port_map BASE_MODE 2)
-// // CTL-2026-10-24: input ports via ctl_port_map; each bit's base level is its idle bit, or the DIP switch bit the MRA
-// // names (port_dip / dip_bit), and a pressed control inverts it
-// wire [63:0]  port_base;
-// wire [511:0] in_map_p;
-// wire [63:0]  in_ports_p;
-// genvar gp;
-// generate
-// 	for (gp = 0; gp < 64; gp = gp + 1) begin : g_port_bit
-// 		assign port_base[gp] = port_dip[gp/8][7] ? port_idle[gp/8][gp%8] : dip_sw[port_dip[gp/8][2:0]][dip_bit[gp]];
-// 		assign in_map_p[gp*8 +: 8] = {2'b00, in_map[gp]};
-// 	end
-// endgenerate
-// ctl_port_map #(.NP(8), .IDW(6), .DIP_MODE(0)) u_ports(.clk(CLK_SYS), .idle(port_base), .in_map(in_map_p), .dips(32'd0),
-// 	.ctl(ctl), .ovr_mask(64'd0), .ovr_val(64'd0), .ports(in_ports_p));
-// wire [7:0] in_port[8];
-// generate
-// 	for (gp = 0; gp < 8; gp = gp + 1) begin : g_in_port
-// 		assign in_port[gp] = in_ports_p[gp*8 +: 8];
-// 	end
-// endgenerate
 // MRA input map -> board input ports (controllers.sv ctl_port_map, registered): port_dip[p][7] = 1 takes the idle byte,
 // else DIP byte port_dip[p][2:0] bit dip_bit[]; a pressed control (id in_map[]) inverts the bit
 wire  [7:0] in_port[8];
 wire [63:0] pm_idle, pm_sel, pm_dips, pm_ports;
 wire [511:0] pm_map;
 wire [191:0] pm_dbit;
-// CTL2-2026-10-25: Quartus 17.0 rejects `for (genvar ...)` in the loop header (error 10170) and genvar b clashed
-// with wire b; genvars now declared at module scope inside generate. Original block:
-// for (genvar p = 0; p < 8; p++) begin : g_pm
-// 	assign pm_idle[p*8 +: 8] = port_idle[p];
-// 	assign pm_sel[p*8 +: 8]  = port_dip[p];
-// 	assign pm_dips[p*8 +: 8] = dip_sw[p];
-// 	assign in_port[p]        = pm_ports[p*8 +: 8];
-// 	for (genvar b = 0; b < 8; b++) begin : g_b
-// 		assign pm_map[(p*8 + b)*8 +: 8]  = {2'b00, in_map[p*8 + b]};
-// 		assign pm_dbit[(p*8 + b)*3 +: 3] = dip_bit[p*8 + b];
-// 	end
-// end
 genvar pm_p, pm_b;
 generate
 	for (pm_p = 0; pm_p < 8; pm_p = pm_p + 1) begin : g_pm
@@ -547,7 +369,7 @@ wire hs, vs;
 wire [7:0] r, g, b;
 wire ce_pix;
 
-// ART-2026-10-25: MAME artwork (OSD Game Options page) between the board and pause: native composite on the core
+// Artwork (OSD Game Options page) between the board and pause: native composite on the core
 // video (one pixel late), the full view through the DDR3 framebuffer on HDMI. The 512 x 480i picture goes to DDR3
 // (artwork GDDR / ILACE: plane G, both fields woven, full colour). Everything on CLK_SYS (40 MHz).
 wire        bd_hs, bd_vs, bd_hbl, bd_vbl;
@@ -580,8 +402,6 @@ assign art_fb = art_run & ~direct_video;
 wire rotate_ccw = ~game_flags[7];  // ROT270 sets rotate CCW, ROT90 sets CW
 wire no_rotate  = ~game_vert | status[12] | direct_video;
 wire flip       = status[11];
-// ART-2026-10-25: original below (screen_rotate now hands FB / DDRAM to the mux)
-// screen_rotate screen_rotate(.*);
 wire        sr_fb_en, sr_clk, sr_rd, sr_we;
 wire  [4:0] sr_fb_format;
 wire [11:0] sr_fb_w, sr_fb_h;
@@ -681,21 +501,13 @@ mcr_board board
 	.nv_dout(ioctl_din),
 
 	.crt_flip(status[22]),
-	// byte 1 mirrors are on the screen after MAME's axis swap; the board mirrors the raw picture, which
+	// byte 1 mirrors are on the screen after the vertical-game axis swap; the board mirrors the raw picture, which
 	// screen_rotate then turns, so a vertical set's screen X mirror is the board's Y mirror and vice versa
 	.mirror_x(game_vert ? game_flags[2] : game_flags[1]),
 	.mirror_y(game_vert ? game_flags[1] : game_flags[2]),
 	.h_adj(status[40:37]),
 	.v_adj(status[44:41]),
 
-	// ART-2026-10-25: originals below (the board picture goes through the artwork module)
-	// .video_r(r),
-	// .video_g(g),
-	// .video_b(b),
-	// .video_hs(hs),
-	// .video_vs(vs),
-	// .video_hblank(hblank),
-	// .video_vblank(vblank),
 	.ce_pix(ce_pix),
 	.video_r(bd_r),
 	.video_g(bd_g),
@@ -716,33 +528,4 @@ assign ioctl_upload_req = ~status[27] & ~ioctl_download;
 
 endmodule
 
-// CTL-2026-10-24: no longer instantiated (ctl_joy4way in rtl/mister_custom/controllers.sv replaces it)
-// // 4-way joystick: the most recently pressed direction wins (from the MiSTer Pac-Man port)
-// module joy4way
-// (
-// 	input        clk,
-// 	input        en,
-// 	input  [3:0] in,
-// 	output [3:0] out
-// );
-//
-// reg  [3:0] mask = 4'hF;
-// reg  [3:0] in1 = 0, in2 = 0;
-// wire [3:0] innew = in1 & ~in2;
-//
-// assign out = in1 & mask;
-//
-// always @(posedge clk) begin
-// 	in1 <= in;
-// 	in2 <= in1;
-//
-// 	if (innew[0]) mask <= 4'b0001;
-// 	if (innew[1]) mask <= 4'b0010;
-// 	if (innew[2]) mask <= 4'b0100;
-// 	if (innew[3]) mask <= 4'b1000;
-//
-// 	if (!(in & mask) || !en) mask <= 4'hF;
-// end
-//
-// endmodule
 

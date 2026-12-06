@@ -1,9 +1,10 @@
 //============================================================================
-// ldv_z80ctc.sv -- Z80 CTC (4 channels + daisy-chain IRQ), port of MAME z80ctc.cpp.
+// ldv_z80ctc.sv -- Z80 CTC (4 channels + daisy-chain IRQ).
+// Based on MAME devices/machine/z80ctc.cpp (Wilbert Pol, BSD-3-Clause)
 //
-// Behaviour follows MAME, including its quirks, because MAME is the reference
+// Behaviour follows the reference model, quirks included, because it is the one
 // the LD-V1000 firmware is known to run against:
-//   * Channel clock is unconfigured in MAME, so COUNTER mode counts only TRG
+//   * Channel clock is unconfigured in the reference, so COUNTER mode counts only TRG
 //     edges and a timer waiting for its trigger waits for a real edge.
 //   * TRG edges decrement a counter-mode channel even while RESET is set.
 //   * Reset write: the present count is kept, the timer stops, a pending INT
@@ -15,10 +16,10 @@
 //   * Daisy: channel 0 highest.  A channel in service (IEO) blocks itself and
 //     every lower-priority channel until RETI.
 // Timer down count is a real counter (prescaler 16/256 on ce), which reads back
-// the same values as MAME's remaining-time calculation.
+// the same values as a remaining-time calculation.
 // Bus strobes are 1-clk pulses supplied by the caller.
 // zc_to: ZC/TO outputs (1-clk pulse at each terminal count, timer or counter
-// mode), added for the MCR core (MAME wires ZC/TO0 to TRG1); unused by the
+// mode), added for the MCR core (the board wires ZC/TO0 to TRG1); unused by the
 // LaserdiscGames LD-V1000 copy.
 //============================================================================
 module ldv_z80ctc (
@@ -43,7 +44,7 @@ module ldv_z80ctc (
 );
     reg  [7:0] mode   [0:3];
     reg        waitt  [0:3];       // WAITING_FOR_TRIG
-    reg        run    [0:3];       // timer running (MAME m_timer enabled & periodic)
+    reg        run    [0:3];       // timer running (enabled and periodic)
     reg  [7:0] tconst [0:3];       // 0 encodes 256
     reg  [7:0] down   [0:3];
     reg  [7:0] presc  [0:3];

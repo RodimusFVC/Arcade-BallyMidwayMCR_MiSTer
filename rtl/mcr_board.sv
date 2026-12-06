@@ -10,7 +10,7 @@
 //  Boards so far: CPU board (90009 / 90010 / 91490 decode, timing, background, palette), 91399 and 91464 sprite boards, SSIO.
 //
 //  Clock: clk = 80 MHz. ce_pix = clk / 8 = 10 MHz (board 9.984 MHz), ce_cpu = clk / 32 = 2.5 MHz (2.496), 91490:
-//  clk / 16 = 5 MHz (MAME 5 MHz);
+//  clk / 16 = 5 MHz;
 //  SSIO: ce_8m = clk / 10 = 8 MHz, ce_2m = clk / 40 = 2 MHz (16 MHz crystal / 2, / 8).
 //
 //  ioctl index 0 (tools/make_mra.py): 00000 main CPU (64K) | 10000 SSIO (16K) | 14000 lamp PROM | 14040 SSIO PROM |
@@ -213,8 +213,6 @@ module mcr_board
     wire       fld_tick = video_vblank && !vbl_d;
     mcr_inputs inputs
     (
-        // CTL2-2026-10-25: original below (pause reaches the dials / AD sticks)
-//         .clk(clk), .reset(reset), .frame(fld_tick && video_field), .fld_tick(fld_tick),
         .clk(clk), .reset(reset), .pause(pause), .frame(fld_tick && video_field), .fld_tick(fld_tick),
         .io_id(cfg_io), .an_desc(an_desc), .an_min(an_min), .an_max(an_max), .an_sens(an_sens), .an_keyd(an_keyd),
         .osd_sens(osd_sens), .osd_rev(osd_rev), .osd_wheel(osd_wheel),

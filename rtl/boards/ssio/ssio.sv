@@ -3,8 +3,9 @@
 //  Midway Super Sound I/O (SSIO, 90908 / 90913 / 91483 / 91657): sound Z80, two AY-3-8910s, volume circuit
 //  Copyright (C) 2026 Rodimus
 //
-//  Facts: Claude/mcr_schematic_facts.md (Part C = SSIO schematic, Part 0 = MCR II guide) and MAME
-//  bally/midway_sound.cpp. The main-CPU side (input ports, latches 1C-1F, status at 07) is decoded on the CPU board.
+//  Facts: Claude/mcr_schematic_facts.md (Part C = SSIO schematic, Part 0 = MCR II guide).
+//  Based on MAME bally/midway_sound.cpp (Aaron Giles, BSD-3-Clause)
+//  The main-CPU side (input ports, latches 1C-1F, status at 07) is decoded on the CPU board.
 //
 //  Sound Z80 (2 MHz = 16 MHz / 8), memory only (no I/O decode):
 //    0000-3FFF ROM (rom2, shared)    8000-83FF RAM, mirrored to 8FFF    9000-9FFF read command latch A[1:0]
@@ -19,7 +20,7 @@
 //  resistors of that channel's 2-pole low-pass (Sallen-Key, 5.6K / 2.2 nF, Q = 1, ~12.9 kHz): while open the
 //  filter holds. So the value sets how long per period the channel's filter tracks: 0 = always.
 //  Mute: AY1 port B bit 7 = 1 (0.33 s ramp). AY0 = left, AY1 = right.
-//  #unverified: the schematic read clocks the counters on every 0 bit; MAME counts only 1 -> 0 transitions.
+//  #unverified: the schematic read clocks the counters on every 0 bit; the reference model counts only 1 -> 0 transitions.
 //
 //============================================================================
 
@@ -41,7 +42,7 @@ module ssio
     output     [13:0] rom2_a,
     input       [7:0] rom2_d,
 
-    // volume PROM (82S123, MAME device midssio), loaded from ioctl
+    // volume PROM (82S123), loaded from ioctl
     input             prom_we,
     input       [4:0] prom_a,
     input       [7:0] prom_d,

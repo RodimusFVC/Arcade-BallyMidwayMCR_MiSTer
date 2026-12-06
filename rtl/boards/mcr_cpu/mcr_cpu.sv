@@ -3,18 +3,19 @@
 //  MCR CPU board: Z80 bus decode, RAMs, Z80 CTC, watchdog, raster timing, background tiles, palette
 //  Copyright (C) 2026 Rodimus
 //
-//  Boards: 90009 (MCR I), 90010 Super CPU (MCR II) and 91490 (MCR III, no schematic: MAME). 91475 comes later.
-//  Facts: Claude/mcr_schematic_facts.md (Part A = 90010 schematic) and MAME bally/mcr.cpp, mcr_v.cpp.
+//  Boards: 90009 (MCR I), 90010 Super CPU (MCR II) and 91490 (MCR III, no schematic). 91475 comes later.
+//  Facts: Claude/mcr_schematic_facts.md (Part A = 90010 schematic).
+//  Based on MAME bally/mcr.cpp, mcr_v.cpp, cpu/z80/z80.cpp (Aaron Giles, Juergen Buchmueller, BSD-3-Clause)
 //
-//  90010 memory (MAME cpu_90010_map, schematic SEL0-5):
+//  90010 memory (schematic SEL0-5):
 //    0000-BFFF ROM (rom0, shared)          C000-C7FF battery RAM, mirrored to DFFF
 //    E000-E1FF sprite RAM, mirrored over E000-E7FF / F000-F7FF (A11 = 0)
 //    E800-EFFF video RAM, mirrored at F800 (A11 = 1); writes to its top 128 bytes also set the 64 x 9 palette
 //      (entry = offset[6:1], bit 8 = A0)
-//  90009 memory (MAME cpu_90009_map, schematic p19-20): 0000-6FFF ROM, 7000-77FF battery RAM (mirror 7800),
+//  90009 memory (schematic p19-20): 0000-6FFF ROM, 7000-77FF battery RAM (mirror 7800),
 //    F000-F1FF sprite RAM (mirror F200), F400-F7FF palette low byte {B, G}, F800-FBFF palette high byte {-, R}
 //    (32 x 12 bits, write only, entry = A[4:0]), FC00-FFFF video RAM (1 byte per tile). Draw Poker: 8000-81FF RAM.
-//  91490 memory (MAME cpu_91490_map): 0000-DFFF ROM, E000-E7FF battery RAM, E800-E9FF sprite RAM (mirror EA00),
+//  91490 memory: 0000-DFFF ROM, E000-E7FF battery RAM, E800-E9FF sprite RAM (mirror EA00),
 //    F000-F7FF video RAM, F800-FFFF palette (write only, entry = A[6:1], bit 8 = A0). Unmapped reads FF.
 //  I/O (low 8 bits, both boards): 00-04 read SSIO input ports IP0-IP4 (mirror 18), 07 read SSIO status, 00-03 write output
 //    port 0 (D6 = cocktail flip, D0-D2 coin meters), 04-07 output port 4, 1C-1F SSIO command latches,
@@ -66,7 +67,7 @@ module mcr_cpu
     output      [7:0] nv_dout,
 
     input             crt_flip,
-    input             mirror_x,       // cfg byte 1 [1]: picture mirrored left-right (MAME ORIENTATION_FLIP_X)
+    input             mirror_x,       // cfg byte 1 [1]: picture mirrored left-right (orientation flip X)
     input             mirror_y,       // cfg byte 1 [2]: picture mirrored top-bottom
     input       [3:0] h_adj,
     input       [3:0] v_adj,
@@ -213,7 +214,7 @@ module mcr_cpu
     end
 
     // ------------------------------------------------------------ RAMs
-    // battery RAM is stored inverted on both ports, so an unloaded (zeroed) block reads FF, as MAME's nvram
+    // battery RAM is stored inverted on both ports, so an unloaded (zeroed) block reads FF, like an nvram
     // DEFAULT_ALL_1. On all-zero RAM Solar Fox builds garbage tables (wrong coin screen, sprites written over the
     // palette, crash on coin); .nvm files keep the true byte values.
     wire [7:0] nv_q, spr_q, vram_q, nv_qi, nv_douti;
@@ -231,7 +232,7 @@ module mcr_cpu
     );
     reg  [10:0] vaddr;
     wire  [7:0] vq;
-    // Two Tigers (MAME twotiger_videoram_r / _w): the CPU's A10 is the RAM's A0, A9-A0 its A10-A1.
+    // Two Tigers: the CPU's A10 is the RAM's A0, A9-A0 its A10-A1.
     // Draw Poker's meter RAM (8000-81FF) uses 000-1FF: the 90009 tiles sit at 400-7FF (FC00 = A10 set).
     wire [10:0] vram_a = cs_meter ? {2'b00, A[8:0]} : twotiger ? {A[9:0], A[10]} : A[10:0];
     dpram_dc #(.widthad_a(11)) u_videoram
@@ -242,8 +243,8 @@ module mcr_cpu
 
     // palette, one store for every CPU board: pal_l = data byte, pal_h = the rest
     //   90010 / 91490: 64 x 9 (93419), pal_h[0] = A0; 90010 writes through the top 128 bytes of video RAM, 91490 at
-    //     F800-FFFF, Two Tigers per MAME twotiger_videoram_w
-    //   90009: 32 x 12 (7489 x 6), 4 bits per gun (MAME xRBG_444): pal_l = {B, G} (F400), pal_h = R (F800)
+    //     F800-FFFF, Two Tigers (A10 / A0 swap above)
+    //   90009: 32 x 12 (7489 x 6), 4 bits per gun (xRBG 444): pal_l = {B, G} (F400), pal_h = R (F800)
     reg  [7:0] pal_l [64];
     reg  [3:0] pal_h [64];
     wire [5:0] pal_wa = mcr1 ? {1'b0, A[4:0]} : twotiger ? {A[10], A[5:1]} : A[6:1];
@@ -267,7 +268,7 @@ module mcr_cpu
     );
 
     // ------------------------------------------------------------ power-on register state
-    // A Z80 powers up with IX = IY = FFFF (MAME z80.cpp); the T80 register file starts at 0. Tapper / Timber push
+    // A Z80 powers up with IX = IY = FFFF (real Z80); the T80 register file starts at 0. Tapper / Timber push
     // IX or IY as a cold-start check and take the warm path on 0000 (halt with no CTC set up -> watchdog). After a
     // core reset (not a watchdog reset, which keeps the registers) the first fetches are fed
     // LD IX,FFFF / LD IY,FFFF / JP 0000 (addresses 0000-000A), then the ROM runs from 0000.
@@ -331,10 +332,10 @@ module mcr_cpu
     // ------------------------------------------------------------ background (90009, 90010, 91490)
     // 90009 (mcr_90009_get_tile_info): 1 byte per tile = code, no flips, colour 0, sprite colour base 0x10;
     // 4K ROM halves.
-    // 32 x 30 tiles, 2 bytes each (MAME mcr_90010_get_tile_info): code = [8:0], H flip [9], V flip [10],
+    // 32 x 30 tiles, 2 bytes each (90010): code = [8:0], H flip [9], V flip [10],
     // colour [12:11], sprite colour bank [15:14]. 91490 (mcr_91490_get_tile_info): code = [9:0], H flip [10],
     // V flip [11], colour [13:12], [15:14] unused (the 91464 colours its sprites). Tiles are 8 x 8 drawn 2 x 2
-    // (16 x 16 on screen); 4 bpp from two ROM halves, 2 bits each (MAME mcr_bg_layout: planes 3-2 = high half,
+    // (16 x 16 on screen); 4 bpp from two ROM halves, 2 bits each (planes 3-2 = high half,
     // 1-0 = low half, MSB first). Halves of 8K (code mod 512), or 16K with a 32K ROM (code mod 1024).
     // One pixel per 8-clock slot: video RAM low / high byte, then both ROM halves at once (rom1 ports B and A).
     wire       flip = op0[6] ^ crt_flip;
@@ -374,8 +375,8 @@ module mcr_cpu
     end
 
     // pixel value at phase 6, out with the slot's end (one slot behind the counters, as hs / vs).
-    // A sprite pixel wins where its low 3 bits are not 0, in the sprite bank of the tile under it (MAME, Part A),
-    // or in the 91464's colour group (MAME render_sprites_91464 with the 91490: colour = COL1-0).
+    // A sprite pixel wins where its low 3 bits are not 0, in the sprite bank of the tile under it (Part A),
+    // or in the 91464's colour group (91464 with the 91490: colour = COL1-0).
     wire [2:0] bit_hi = 3'd7 - {pxk, 1'b0};
     wire [3:0] pix = {rom1b_d[bit_hi], rom1b_d[bit_hi - 3'd1], rom1_d[bit_hi], rom1_d[bit_hi - 3'd1]};
     wire [1:0] sbank = spr_91464 ? spix[5:4] : spr_bank;
@@ -392,9 +393,9 @@ module mcr_cpu
             video_vblank <= vblank;
             if (hblank || vblank) begin
                 video_r <= 8'd0; video_g <= 8'd0; video_b <= 8'd0;
-            end else if (mcr1) begin                        // 4-bit guns -> 8 bits, as MAME pal4bit
+            end else if (mcr1) begin                        // 4-bit guns -> 8 bits (nibble repeated)
                 video_r <= {2{pcol1_q[11:8]}}; video_g <= {2{pcol1_q[3:0]}}; video_b <= {2{pcol1_q[7:4]}};
-            end else begin                                  // 3-bit resistor ladder -> 8 bits, as MAME pal3bit
+            end else begin                                  // 3-bit resistor ladder -> 8 bits (bits repeated)
                 video_r <= {pcol_q[8:6], pcol_q[8:6], pcol_q[8:7]};
                 video_g <= {pcol_q[2:0], pcol_q[2:0], pcol_q[2:1]};
                 video_b <= {pcol_q[5:3], pcol_q[5:3], pcol_q[5:4]};

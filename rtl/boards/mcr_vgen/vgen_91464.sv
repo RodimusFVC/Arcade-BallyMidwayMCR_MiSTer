@@ -3,11 +3,12 @@
 //  Midway 91464 MCR/III Super Video Gen: 32 x 32 sprites into a double line buffer, one pixel + colour per word
 //  Copyright (C) 2026 Rodimus
 //
-//  Facts: Claude/mcr_schematic_facts.md Part B board 2 (91464 schematic) and MAME bally/mcr_v.cpp render_sprites_91464.
+//  Facts: Claude/mcr_schematic_facts.md Part B board 2 (91464 schematic).
+//  Based on MAME bally/mcr_v.cpp (Aaron Giles, BSD-3-Clause)
 //  Sprite RAM (on the CPU board, read through port B): 128 x 4 bytes = Y, flags (b3-0 colour group, b4 H flip, b5 V flip),
 //  picture, X. Screen position (512 x 480 space): x = (X - 3) * 2, y = (241 - Y) * 2; cocktail: flips inverted,
-//  x = 480 - x, y = 452 - y. Both wrap at 512; video lines 0 and 1 never get sprites (MAME).
-//  Picture = byte 2, masked to the ROM size (byte 152 [5:4]: 64K = 128 pictures, 128K = 256), as MAME's % elements.
+//  x = 480 - x, y = 452 - y. Both wrap at 512; video lines 0 and 1 never get sprites.
+//  Picture = byte 2, masked to the ROM size (byte 152 [5:4]: 64K = 128 pictures, 128K = 256) (picture modulo the count).
 //  Sprite ROM (rom3, shared): four quarters, same row layout as the 91399 (4 bytes from each quarter per row).
 //  Line buffer (schematic): a nonzero pixel overwrites what is there (no OR-merge, the last object wins), stored with
 //  the colour group COL = ~flags[3:0]; the buffer is cleared as it is shown. Pixel 0 is never written.

@@ -3,7 +3,8 @@
 //  Midway 91399 MCR/II Video Gen: 32 x 32 sprites into a double line buffer
 //  Copyright (C) 2026 Rodimus
 //
-//  Facts: Claude/mcr_schematic_facts.md Part B (91399 schematic) and MAME bally/mcr_v.cpp render_sprites_91399.
+//  Facts: Claude/mcr_schematic_facts.md Part B (91399 schematic).
+//  Based on MAME bally/mcr_v.cpp (Aaron Giles, BSD-3-Clause)
 //  Sprite RAM (on the CPU board, read through port B): 128 x 4 bytes = Y, picture (b5-0 code, b6 H flip,
 //  b7 V flip), X, unused. Screen position (512 x 480 space): x = (X - 4) * 2 (+16 per set, byte 152),
 //  y = (240 - Y) * 2; cocktail: flips inverted, x = 466 - x (+16 per set), y = 450 - y. Both wrap at 512.
