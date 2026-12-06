@@ -18,7 +18,7 @@
 //
 //============================================================================
 
-module mcr_board
+module ballymidwaymcr_dispatcher
 (
     input             clk,
     input             reset,
@@ -34,7 +34,7 @@ module mcr_board
     input       [7:0] ssio_dip,       // SSIO DIP switch block (sound CPU F000)
     input       [7:0] p24, p2c,       // Draw Poker extra ports
 
-    // analog controls (rtl/mcr_inputs.sv): cfg bytes 153-163, OSD options, MiSTer devices per player
+    // analog controls (rtl/dispatcher/mcr_inputs.sv): cfg bytes 153-163, OSD options, MiSTer devices per player
     input       [7:0] an_desc [3],
     input       [7:0] an_min, an_max,
     input       [7:0] an_sens [3],
@@ -134,6 +134,17 @@ module mcr_board
     assign z80_1_o.rd_n = z80_1_rd_n;     assign z80_1_o.wr_n = z80_1_wr_n;     assign z80_1_o.rfsh_n = z80_1_rfsh_n;
 
     // AY-3-8910 x2: SSIO (AY0 left, AY1 right; default output tables = 1 kOhm loads, no port read callbacks)
+    // ctc_0: Z80 CTC on the CPU board's bus (TRG1 = its own ZC/TO0, TRG2 VBLANK, TRG3 "493")
+    chip_pool_pkg::z80ctc_i_t ctc_0_i;
+    chip_pool_pkg::z80ctc_o_t ctc_0_o;
+    z80ctc ctc_0
+    (
+        .clk(clk), .reset_n(ctc_0_i.reset_n), .ce(ctc_0_i.ce),
+        .wr_stb(ctc_0_i.wr_stb), .wsel(ctc_0_i.wsel), .wdata(ctc_0_i.wdata), .rsel(ctc_0_i.rsel), .dout(ctc_0_o.dout),
+        .trg(ctc_0_i.trg), .trg_en(ctc_0_i.trg_en),
+        .inta(ctc_0_i.inta), .reti(ctc_0_i.reti), .int_n(ctc_0_o.int_n), .ack_vector(ctc_0_o.ack_vector), .zc_to(ctc_0_o.zc_to)
+    );
+
     chip_pool_pkg::ay8910_i_t [1:0] ssio_ay_i, ay_i;
     chip_pool_pkg::ay8910_o_t [1:0] ay_o;
     assign ay_i = ssio_ay_i;
@@ -222,11 +233,30 @@ module mcr_board
         .ip0(gip0), .ip1(gip1), .ip2(gip2), .ip4(gip4)
     );
 
+    // Board RAM pool: 0 / 1 palette low / high 64, 2 battery RAM 2K, 3 sprite RAM 512, 4 video RAM 2K (CPU board),
+    // 5 sound RAM 1K (SSIO)
+    function automatic int ram_aw(input int n);
+        return (n < 2) ? 6 : (n == 2 || n == 4) ? 11 : (n == 3) ? 9 : 10;
+    endfunction
+    ram_pool_pkg::pram_i_t [5:0] pool_i;
+    ram_pool_pkg::pram_o_t [5:0] pool_o;
+    genvar pi;
+    generate
+        for (pi = 0; pi < 6; pi = pi + 1) begin : g_ram
+            localparam int AW = ram_aw(pi);
+            dpram_dc #(.widthad_a(AW)) ram
+            (
+                .clock_a(clk), .wren_a(pool_i[pi].a_we), .address_a(pool_i[pi].a_addr[AW-1:0]), .data_a(pool_i[pi].a_d), .q_a(pool_o[pi].a_q),
+                .clock_b(clk), .wren_b(pool_i[pi].b_we), .address_b(pool_i[pi].b_addr[AW-1:0]), .data_b(pool_i[pi].b_d), .q_b(pool_o[pi].b_q)
+            );
+        end
+    endgenerate
+
     mcr_cpu cpu
     (
         .clk(clk), .reset(reset), .pause(pause), .ce_cpu(ce_cpu), .ce_pix(ce_pix), .pix_phase(phase[2:0]),
         .board(cfg_cpu[1:0]), .dpoker(cfg_io == 8'd3), .twotiger(cfg_io == 8'd5), .spr_91464(spr_64), .bg32k(cfg_xoffs[3]),
-        .z80_0_i(cpu_z80_0_i), .z80_0_o(z80_0_o),
+        .z80_0_i(cpu_z80_0_i), .z80_0_o(z80_0_o), .ctc_0_i(ctc_0_i), .ctc_0_o(ctc_0_o),
         .rom0_a(rom0_a), .rom0_d(rom0_d), .rom1_a(rom1_a), .rom1_d(rom1_d), .rom1b_a(rom1b_a), .rom1b_d(rom1b_d),
         .ip0(gip0), .ip1(gip1), .ip2(gip2), .ip3(ip3), .ip4(gip4),
         .ssio_status(ssio_status), .p24(p24), .p2c(p2c), .dp_out(dp_out),
@@ -234,6 +264,7 @@ module mcr_board
         .nv_addr(nv_addr), .nv_din(nv_din), .nv_we(nv_we), .nv_dout(nv_dout),
         .crt_flip(crt_flip), .mirror_x(mirror_x), .mirror_y(mirror_y), .h_adj(h_adj), .v_adj(v_adj),
         .ras_h(ras_h), .ras_line(ras_line), .ras_field(ras_field), .spr_ra(spr_ra), .spr_rd(spr_rd), .spix(spix),
+        .pr_i(pool_i[4:0]), .pr_o(pool_o[4:0]),
         .video_r(video_r), .video_g(video_g), .video_b(video_b),
         .video_hs(video_hs), .video_vs(video_vs), .video_hblank(video_hblank), .video_vblank(video_vblank),
         .video_field(video_field),
@@ -279,6 +310,7 @@ module mcr_board
         .clk(clk), .reset(reset | cpu_wd), .pause(pause), .run(cfg_snd[0]), .ce_cpu(ce_2m), .ce_8m(ce_8m),
         .z80_1_i(ssio_z80_1_i), .z80_1_o(z80_1_o), .ay_i(ssio_ay_i), .ay_o(ay_o),
         .rom2_a(rom2_a), .rom2_d(rom2_d),
+        .pr_i(pool_i[5]), .pr_o(pool_o[5]),
         .prom_we(ioctl_wr0 && (ioctl_addr[24:5] == 20'h00A02)), .prom_a(ioctl_addr[4:0]), .prom_d(ioctl_dout),
         .cmd(ssio_cmd), .status(ssio_status), .dip(ssio_dip),
         .audio_l(audio_l), .audio_r(audio_r)

@@ -1,10 +1,12 @@
 //============================================================================
-// ldv_z80ctc.sv -- Z80 CTC (4 channels + daisy-chain IRQ).
-// Based on MAME devices/machine/z80ctc.cpp (Wilbert Pol, BSD-3-Clause)
 //
-// Behaviour follows the reference model, quirks included, because it is the one
-// the LD-V1000 firmware is known to run against:
-//   * Channel clock is unconfigured in the reference, so COUNTER mode counts only TRG
+//  z80ctc.sv -- Z80 CTC (Z8430): 4 channels + daisy-chain IRQ
+//  Copyright (C) 2026 Rodimus
+//  SPDX-License-Identifier: BSD-3-Clause
+//  Port of MAME src/devices/machine/z80ctc.cpp (license:BSD-3-Clause, copyright-holders: Wilbert Pol)
+//
+//  NOT YET CHECKED AGAINST THE ZILOG Z80 CTC DATASHEET. Behaviour follows MAME, including its quirks:
+//   * Channel clock is unconfigured in MAME, so COUNTER mode counts only TRG
 //     edges and a timer waiting for its trigger waits for a real edge.
 //   * TRG edges decrement a counter-mode channel even while RESET is set.
 //   * Reset write: the present count is kept, the timer stops, a pending INT
@@ -15,14 +17,13 @@
 //     forced 0; channel n acknowledges with vector + 2n.
 //   * Daisy: channel 0 highest.  A channel in service (IEO) blocks itself and
 //     every lower-priority channel until RETI.
-// Timer down count is a real counter (prescaler 16/256 on ce), which reads back
-// the same values as a remaining-time calculation.
-// Bus strobes are 1-clk pulses supplied by the caller.
-// zc_to: ZC/TO outputs (1-clk pulse at each terminal count, timer or counter
-// mode), added for the MCR core (the board wires ZC/TO0 to TRG1); unused by the
-// LaserdiscGames LD-V1000 copy.
+//  Timer down count is a real counter (prescaler 16/256 on ce), which reads back
+//  the same values as MAME's remaining-time calculation.
+//  Bus strobes are 1-clk pulses supplied by the caller.
+//  zc_to: ZC/TO outputs (1-clk pulse at each terminal count, timer or counter
+//  mode); leave unconnected where the board does not use them.
 //============================================================================
-module ldv_z80ctc (
+module z80ctc (
     input             clk,
     input             reset_n,
     input             ce,          // CTC phi: 2.5 MHz enable, gated by the caller's run
@@ -44,7 +45,7 @@ module ldv_z80ctc (
 );
     reg  [7:0] mode   [0:3];
     reg        waitt  [0:3];       // WAITING_FOR_TRIG
-    reg        run    [0:3];       // timer running (enabled and periodic)
+    reg        run    [0:3];       // timer running (MAME m_timer enabled & periodic)
     reg  [7:0] tconst [0:3];       // 0 encodes 256
     reg  [7:0] down   [0:3];
     reg  [7:0] presc  [0:3];

@@ -40,7 +40,7 @@ module vgen_91399
 
     output reg  [3:0] spix,           // sprite pixel for slot h, valid from phase 7 (same timing as the background)
 
-    // line buffers 0 / 1 (shared with the other sprite board, rtl/mcr_board.sv): port A reads, port B writes
+    // line buffers 0 / 1 (shared with the other sprite board, rtl/ballymidwaymcr_dispatcher.sv): port A reads, port B writes
     output      [8:0] lb_aa [2],
     input       [7:0] lb_qa [2],
     output      [8:0] lb_ab [2],

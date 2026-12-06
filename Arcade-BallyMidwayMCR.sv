@@ -136,8 +136,7 @@ localparam CONF_STR = {
 	"P1,Video Options;",
 	"P1O89,Aspect Ratio,Original,Full screen,[ARC1],[ARC2];",
 	"P1OC,Orientation,Vert,Horz;",
-	"P1OB,HDMI Flip,Off,On;",
-	"P1OM,CRT Flip,Off,On;",
+	"P1OM,Flip Screen,Off,On;",
 	"P1O[40:37],H Position (CRT),0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"P1O[44:41],V Position (CRT),0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"P1OGI,Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
@@ -170,7 +169,7 @@ localparam CONF_STR = {
 	"V,v",`BUILD_DATE
 };
 
-// analog devices per player (MCR dials, trackballs, sticks, wheels: rtl/mcr_inputs.sv)
+// analog devices per player (MCR dials, trackballs, sticks, wheels: rtl/dispatcher/mcr_inputs.sv)
 wire [15:0] lstick [4], rstick [4];
 wire  [7:0] paddle [4];
 wire  [8:0] spinner [4];
@@ -384,7 +383,7 @@ artwork #(.IDX(8'd5), .GDDR(1'b1), .ILACE(1'b1)) artwork
 (
 	.clk(CLK_SYS),
 	.sel(status[53:50]), .layer_off({status[57], status[56:54]}), .side_off(status[58]), .zoom(status[59]),
-	.crt_flip(status[22]), .hdmi_flip(status[11]), .turn(status[12]), .avail(art_avail),
+	.crt_flip(status[22]), .hdmi_flip(1'b0), .turn(status[12]), .avail(art_avail),
 	.hdmi_w(HDMI_WIDTH), .hdmi_h(HDMI_HEIGHT),
 	.ioctl_download(ioctl_download), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr),
 	.ioctl_addr(ioctl_addr27), .ioctl_dout(ioctl_dout), .ioctl_wait(art_wait),
@@ -401,7 +400,7 @@ assign art_fb = art_run & ~direct_video;
 
 wire rotate_ccw = ~game_flags[7];  // ROT270 sets rotate CCW, ROT90 sets CW
 wire no_rotate  = ~game_vert | status[12] | direct_video;
-wire flip       = status[11];
+wire flip       = 1'b0;           // Flip Screen is the board's own mirror (crt_flip), not the frame buffer's
 wire        sr_fb_en, sr_clk, sr_rd, sr_we;
 wire  [4:0] sr_fb_format;
 wire [11:0] sr_fb_w, sr_fb_h;
@@ -453,7 +452,7 @@ arcade_video #(512,24) arcade_video
 
 wire [7:0] op0;
 
-mcr_board board
+ballymidwaymcr_dispatcher board
 (
 	.clk(CLK_SYS),
 	.reset(reset),
@@ -500,7 +499,7 @@ mcr_board board
 	.nv_we(ioctl_download & ioctl_wr & (ioctl_index == 8'd4)),
 	.nv_dout(ioctl_din),
 
-	.crt_flip(status[22]),
+	.crt_flip(status[22]),                     // Flip Screen: XOR the game's cocktail flip in the board scanout
 	// byte 1 mirrors are on the screen after the vertical-game axis swap; the board mirrors the raw picture, which
 	// screen_rotate then turns, so a vertical set's screen X mirror is the board's Y mirror and vice versa
 	.mirror_x(game_vert ? game_flags[2] : game_flags[1]),

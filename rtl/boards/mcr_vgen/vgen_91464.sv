@@ -40,7 +40,7 @@ module vgen_91464
 
     output reg  [7:0] spix,           // {COL3-0, VID3-0} for slot h, valid from phase 5 (same timing as the 91399)
 
-    // line buffers 0 / 1 (shared with the other sprite board, rtl/mcr_board.sv): port A reads, port B writes
+    // line buffers 0 / 1 (shared with the other sprite board, rtl/ballymidwaymcr_dispatcher.sv): port A reads, port B writes
     output      [8:0] lb_aa [2],
     input       [7:0] lb_qa [2],
     output      [8:0] lb_ab [2],

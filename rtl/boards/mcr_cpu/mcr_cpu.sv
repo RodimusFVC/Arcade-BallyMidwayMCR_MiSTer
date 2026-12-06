@@ -42,6 +42,8 @@ module mcr_cpu
     // the shared main Z80 (dispatcher pool slot z80_0)
     output chip_pool_pkg::z80r_i_t z80_0_i,
     input  chip_pool_pkg::z80r_o_t z80_0_o,
+    output chip_pool_pkg::z80ctc_i_t ctc_0_i,   // the shared Z80 CTC (pool slot ctc_0)
+    input  chip_pool_pkg::z80ctc_o_t ctc_0_o,
 
     // shared ROM blocks: rom0 = main program, rom1 = background tiles (port B + second read port A)
     output     [15:0] rom0_a,
@@ -79,6 +81,8 @@ module mcr_cpu
     input       [8:0] spr_ra,
     output      [7:0] spr_rd,
     input       [7:0] spix,           // 91399: {0, VID3-0}; 91464: {COL3-0, VID3-0}
+    output ram_pool_pkg::pram_i_t [4:0] pr_i,    // RAM pool 0-4: palette low / high, battery RAM, sprite RAM, video RAM
+    input  ram_pool_pkg::pram_o_t [4:0] pr_o,
 
     output reg  [7:0] video_r,
     output reg  [7:0] video_g,
@@ -218,40 +222,52 @@ module mcr_cpu
     // DEFAULT_ALL_1. On all-zero RAM Solar Fox builds garbage tables (wrong coin screen, sprites written over the
     // palette, crash on coin); .nvm files keep the true byte values.
     wire [7:0] nv_q, spr_q, vram_q, nv_qi, nv_douti;
-    dpram_dc #(.widthad_a(11)) u_nvram
-    (
-        .clock_a(clk), .address_a(A[10:0]), .data_a(~dout), .wren_a(mem_wr && cs_nv), .q_a(nv_qi),
-        .clock_b(clk), .address_b(nv_addr), .data_b(~nv_din), .wren_b(nv_we), .q_b(nv_douti)
-    );
+    // pool 2: battery RAM (port A CPU, port B .nvm load / save)
+    assign pr_i[2].a_addr = 16'(A[10:0]);
+    assign pr_i[2].a_d    = ~dout;
+    assign pr_i[2].a_we   = mem_wr && cs_nv;
+    assign pr_i[2].b_addr = 16'(nv_addr);
+    assign pr_i[2].b_d    = ~nv_din;
+    assign pr_i[2].b_we   = nv_we;
+    assign nv_qi    = pr_o[2].a_q;
+    assign nv_douti = pr_o[2].b_q;
     assign nv_q    = ~nv_qi;
     assign nv_dout = ~nv_douti;
-    dpram_dc #(.widthad_a(9)) u_spriteram       // port B: the sprite board
-    (
-        .clock_a(clk), .address_a(A[8:0]), .data_a(dout), .wren_a(mem_wr && cs_spr), .q_a(spr_q),
-        .clock_b(clk), .address_b(spr_ra), .data_b(8'h00), .wren_b(1'b0), .q_b(spr_rd)
-    );
+    // pool 3: sprite RAM (port A CPU, port B the sprite board)
+    assign pr_i[3].a_addr = 16'(A[8:0]);
+    assign pr_i[3].a_d    = dout;
+    assign pr_i[3].a_we   = mem_wr && cs_spr;
+    assign pr_i[3].b_addr = 16'(spr_ra);
+    assign pr_i[3].b_d    = 8'h00;
+    assign pr_i[3].b_we   = 1'b0;
+    assign spr_q  = pr_o[3].a_q;
+    assign spr_rd = pr_o[3].b_q;
     reg  [10:0] vaddr;
     wire  [7:0] vq;
     // Two Tigers: the CPU's A10 is the RAM's A0, A9-A0 its A10-A1.
     // Draw Poker's meter RAM (8000-81FF) uses 000-1FF: the 90009 tiles sit at 400-7FF (FC00 = A10 set).
     wire [10:0] vram_a = cs_meter ? {2'b00, A[8:0]} : twotiger ? {A[9:0], A[10]} : A[10:0];
-    dpram_dc #(.widthad_a(11)) u_videoram
-    (
-        .clock_a(clk), .address_a(vram_a), .data_a(dout), .wren_a(mem_wr && (cs_vram || cs_meter)), .q_a(vram_q),
-        .clock_b(clk), .address_b(vaddr), .data_b(8'h00), .wren_b(1'b0), .q_b(vq)
-    );
+    // pool 4: video RAM (port A CPU, port B the tile fetch)
+    assign pr_i[4].a_addr = 16'(vram_a);
+    assign pr_i[4].a_d    = dout;
+    assign pr_i[4].a_we   = mem_wr && (cs_vram || cs_meter);
+    assign pr_i[4].b_addr = 16'(vaddr);
+    assign pr_i[4].b_d    = 8'h00;
+    assign pr_i[4].b_we   = 1'b0;
+    assign vram_q = pr_o[4].a_q;
+    assign vq     = pr_o[4].b_q;
 
     // palette, one store for every CPU board: pal_l = data byte, pal_h = the rest
     //   90010 / 91490: 64 x 9 (93419), pal_h[0] = A0; 90010 writes through the top 128 bytes of video RAM, 91490 at
     //     F800-FFFF, Two Tigers (A10 / A0 swap above)
     //   90009: 32 x 12 (7489 x 6), 4 bits per gun (xRBG 444): pal_l = {B, G} (F400), pal_h = R (F800)
-    reg  [7:0] pal_l [64];
-    reg  [3:0] pal_h [64];
     wire [5:0] pal_wa = mcr1 ? {1'b0, A[4:0]} : twotiger ? {A[10], A[5:1]} : A[6:1];
-    always @(posedge clk) begin
-        if (mem_wr && (cs_pal || cs_pal1l)) pal_l[pal_wa] <= dout;
-        if (mem_wr && (cs_pal || cs_pal1h)) pal_h[pal_wa] <= mcr1 ? dout[3:0] : {3'b000, A[0]};
-    end
+    assign pr_i[0].a_addr = 16'(pal_wa);
+    assign pr_i[0].a_d    = dout;
+    assign pr_i[0].a_we   = mem_wr && (cs_pal || cs_pal1l);
+    assign pr_i[1].a_addr = 16'(pal_wa);
+    assign pr_i[1].a_d    = {4'b0000, mcr1 ? dout[3:0] : {3'b000, A[0]}};
+    assign pr_i[1].a_we   = mem_wr && (cs_pal || cs_pal1h);
 
     assign rom0_a = A;
 
@@ -259,13 +275,20 @@ module mcr_cpu
     wire [7:0] ctc_do, ctc_vec;
     wire [3:0] ctc_zc;
     wire       ctc_int_n;
-    ldv_z80ctc u_ctc
-    (
-        .clk(clk), .reset_n(~cpu_reset), .ce(ce_cpu & ~pause),
-        .wr_stb(ctc_we), .wsel(ba_q[1:0]), .wdata(bd_q), .rsel(A[1:0]), .dout(ctc_do),
-        .trg({v493, vblank, ctc_zc[0], 1'b0}), .trg_en(~pause),
-        .inta(inta_stb), .reti(reti_stb), .int_n(ctc_int_n), .ack_vector(ctc_vec), .zc_to(ctc_zc)
-    );
+    assign ctc_0_i.reset_n = ~cpu_reset;
+    assign ctc_0_i.ce      = ce_cpu & ~pause;
+    assign ctc_0_i.wr_stb  = ctc_we;
+    assign ctc_0_i.wsel    = ba_q[1:0];
+    assign ctc_0_i.wdata   = bd_q;
+    assign ctc_0_i.rsel    = A[1:0];
+    assign ctc_0_i.trg     = {v493, vblank, ctc_zc[0], 1'b0};    // TRG3 "493", TRG2 VBLANK, TRG1 = ZC/TO0
+    assign ctc_0_i.trg_en  = ~pause;
+    assign ctc_0_i.inta    = inta_stb;
+    assign ctc_0_i.reti    = reti_stb;
+    assign ctc_do    = ctc_0_o.dout;
+    assign ctc_int_n = ctc_0_o.int_n;
+    assign ctc_vec   = ctc_0_o.ack_vector;
+    assign ctc_zc    = ctc_0_o.zc_to;
 
     // ------------------------------------------------------------ power-on register state
     // A Z80 powers up with IX = IY = FFFF (real Z80); the T80 register file starts at 0. Tapper / Timber push
@@ -381,11 +404,15 @@ module mcr_cpu
     wire [3:0] pix = {rom1b_d[bit_hi], rom1b_d[bit_hi - 3'd1], rom1_d[bit_hi], rom1_d[bit_hi - 3'd1]};
     wire [1:0] sbank = spr_91464 ? spix[5:4] : spr_bank;
     wire [5:0] pidx = (spix[2:0] != 3'd0) ? {sbank, spix[3:0]} : {col_grp, pix};
-    wire [11:0] pcol1 = {pal_h[pidx], pal_l[pidx]};             // 90009 {R, B, G}; others: [8:0] = 9-bit entry
+    assign pr_i[0].b_addr = 16'(pidx);
+    assign pr_i[0].b_d    = 8'h00;
+    assign pr_i[0].b_we   = 1'b0;
+    assign pr_i[1].b_addr = 16'(pidx);
+    assign pr_i[1].b_d    = 8'h00;
+    assign pr_i[1].b_we   = 1'b0;
+    wire [11:0] pcol1 = {pr_o[1].b_q[3:0], pr_o[0].b_q};    // 90009 {R, B, G}; others: [8:0] = 9-bit entry
     wire  [8:0] pcol  = pcol1[8:0];
-    reg  [8:0] pcol_q;
-    reg [11:0] pcol1_q;
-    always @(posedge clk) if (pix_phase == 3'd6) begin pcol_q <= pcol; pcol1_q <= pcol1; end
+    // the pool palette is a clocked read: the index set up at phase 6 gives its colour at phase 7 = ce_pix
 
     always @(posedge clk) begin
         if (ce_pix) begin
@@ -394,11 +421,11 @@ module mcr_cpu
             if (hblank || vblank) begin
                 video_r <= 8'd0; video_g <= 8'd0; video_b <= 8'd0;
             end else if (mcr1) begin                        // 4-bit guns -> 8 bits (nibble repeated)
-                video_r <= {2{pcol1_q[11:8]}}; video_g <= {2{pcol1_q[3:0]}}; video_b <= {2{pcol1_q[7:4]}};
+                video_r <= {2{pcol1[11:8]}}; video_g <= {2{pcol1[3:0]}}; video_b <= {2{pcol1[7:4]}};
             end else begin                                  // 3-bit resistor ladder -> 8 bits (bits repeated)
-                video_r <= {pcol_q[8:6], pcol_q[8:6], pcol_q[8:7]};
-                video_g <= {pcol_q[2:0], pcol_q[2:0], pcol_q[2:1]};
-                video_b <= {pcol_q[5:3], pcol_q[5:3], pcol_q[5:4]};
+                video_r <= {pcol[8:6], pcol[8:6], pcol[8:7]};
+                video_g <= {pcol[2:0], pcol[2:0], pcol[2:1]};
+                video_b <= {pcol[5:3], pcol[5:3], pcol[5:4]};
             end
         end
     end

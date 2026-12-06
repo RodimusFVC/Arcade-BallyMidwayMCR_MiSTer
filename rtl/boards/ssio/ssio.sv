@@ -41,6 +41,8 @@ module ssio
 
     output     [13:0] rom2_a,
     input       [7:0] rom2_d,
+    output ram_pool_pkg::pram_i_t pr_i,     // RAM pool 5: sound RAM (port A sound Z80)
+    input  ram_pool_pkg::pram_o_t pr_o,
 
     // volume PROM (82S123), loaded from ioctl
     input             prom_we,
@@ -93,11 +95,13 @@ module ssio
     end
 
     wire [7:0] ram_q;
-    dpram_dc #(.widthad_a(10)) u_ram
-    (
-        .clock_a(clk), .address_a(A[9:0]), .data_a(dout), .wren_a(mem_wr && page == 4'h8), .q_a(ram_q),
-        .clock_b(clk), .address_b(10'd0), .data_b(8'h00), .wren_b(1'b0), .q_b()
-    );
+    assign pr_i.a_addr = 16'(A[9:0]);
+    assign pr_i.a_d    = dout;
+    assign pr_i.a_we   = mem_wr && page == 4'h8;
+    assign pr_i.b_addr = 16'd0;
+    assign pr_i.b_d    = 8'h00;
+    assign pr_i.b_we   = 1'b0;
+    assign ram_q = pr_o.a_q;
     assign rom2_a = A[13:0];
 
     // AYs: A[1:0] = 0 address write, 1 data read, 2 data write

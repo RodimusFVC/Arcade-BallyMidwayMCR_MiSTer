@@ -1,7 +1,8 @@
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/chip_pool_pkg.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/ram_pool_pkg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE Arcade-BallyMidwayMCR.sv
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/mcr_board.sv
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/mcr_inputs.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/ballymidwaymcr_dispatcher.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/dispatcher/mcr_inputs.sv
 
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/mcr_cpu/mcr_cpu.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/mcr_cpu/mcr_timing.sv
@@ -9,7 +10,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/mcr_vgen/vgen_91399.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/mcr_vgen/vgen_91464.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/ssio/ssio.sv
 
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/cpu/z80ctc/ldv_z80ctc.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/z80ctc/z80ctc.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/t80sv/t80sv_all.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/ay8910sv/ay8910sv.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/ay8910sv/ay8910sv_fleet.sv
@@ -19,7 +20,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/mister_custom/controllers.sv
 
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/ram_rom/dpram_dc.sv
 
-# ART-2026-10-25: MAME artwork module (rtl/art from the Centipede master; artwork.sv + ARTGDDR plane G / ILACE)
+# artwork module (rtl/art; artwork.sv kept core-local: GDDR plane G / ILACE)
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/art/inflate.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/art/png_decode.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/art/art_resample.sv
