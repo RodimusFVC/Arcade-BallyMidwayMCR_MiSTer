@@ -56,7 +56,7 @@ This core targets MiSTer FPGA and aims for accurate gameplay behavior, video tim
 | Tron | 1982 | Action | `tron` | Tron (5/12), Tron (6/15), Tron (6/17), Tron (6/25), Tron (Germany) |
 | Wacko | 1982 | Shooter | `wacko` | – |
 | Discs Of Tron (Environmental cabinet, with the Squawk n Talk speech) | 1983 | Shooter | `dotrone` | Discs Of Tron (Upright), Discs Of Tron (Upright, 9/22/83), Discs Of Tron (Environmental, Prototype, 8/9/83) |
-| Journey (the cassette music track is not in yet) | 1983 | Action | `journey` | – |
+| Journey | 1983 | Action | `journey` | – |
 | Tapper | 1983 | Action | `tapper` | Tapper (Budweiser, 1/12/84), Tapper (Budweiser, 1/27/84 - Alternate Graphics), Tapper (Budweiser, 12/9/83), Tapper (Root Beer), Tapper (Suntory) |
 | Demolition Derby | 1984 | Driving | `demoderb` | Demolition Derby (Cocktail) |
 | Timber | 1984 | Action | `timber` | – |
@@ -87,11 +87,16 @@ Default MiSTer gamepad mapping:
 Spinner / wheel games: Game Options has Dial Sensitivity, Dial Direction and "Analog Stick as Dial" (Rate / Wheel).
 Draw Poker: Stand and Cancel have no default pad button (map them in the core's button setup).
 
+Operator inputs have their own button slots, unmapped by default (map them in the core's button setup if you want
+them on the pad): Service Mode (the test switch; keyboard F2 or 9, held), Service (service credit; 8), Tilt (T), and
+Draw Poker's Key In (Q), Key Out (W), Payout (4) and door switches (A / S / D / F).
+
 ---
 
 ## Features
 
 - Arcade-accurate CPU timing (Z80 main CPU, Super Sound I/O board; Demolition Derby: Turbo Cheap Squeak sound board; Discs of Tron Environmental: Squawk n Talk speech board)
+- Tape music: Journey's cassette and Two Tigers' 8-track played from WAV files (see Tape Music)
 - Game settings and high scores kept in the game's own NVRAM (Autosave NVRAM, on by default)
 - MAME artwork with the `_artwork` MRAs (Demolition Derby, Discs Of Tron, Domino Man, Journey, Kick, Kozmik Kroozr, Satan's Hollow, Solar Fox, Tapper, Timber, Tron, Two Tigers, Wacko)
 - Flip Screen option: the whole picture turned 180° in the core (HDMI and analog)
@@ -129,6 +134,47 @@ https://github.com/MiSTer-devel/Main_MiSTer/wiki/Arcade-Roms
 
 **Artwork (optional):** use the MRAs from the `_artwork` folder instead, and put MAME's artwork `.zip` files in
 `/games/mame-artwork/`. The views are chosen under Game Options > Artwork.
+
+---
+
+## Tape Music (Journey, Two Tigers)
+
+Journey played *Separate Ways* from a cassette deck in the cabinet, and Two Tigers had an 8-track. The core plays
+these tapes from a WAV file: the MRA loads it when the game starts, and the game switches the tape on and off as the
+real machine did (it keeps its place when stopped and loops at the end, like the endless-loop tapes). Without the
+file the games run normally, without the music.
+
+**Files** (not included; one WAV per game, in the folder named after the game's MAME set):
+
+```text
+games/
+├── journey/
+│   └── sepways.wav
+└── twotiger/
+    └── twotiger.wav
+```
+
+- **Journey:** `sepways.wav` from MAME's `journey.zip` samples, unzipped.
+- **Two Tigers:** must be **one stereo file**. MAME's `twotiger.zip` keeps the 8-track as two mono files
+  (`left.wav`, `right.wav`); merge them once with `wav_stereo_merge.py` (RodimusCoresMaster `tools/`, Python 3):
+
+  ```bash
+  python3 wav_stereo_merge.py twotiger.zip:left.wav twotiger.zip:right.wav twotiger.wav
+  ```
+
+**Format:** WAV, 16-bit PCM, mono or stereo, any sample rate (44.1 or 48 kHz typical). Not zipped.
+
+**Your own recording:** any WAV in that format works: save it under the same name. For example, a stereo copy of
+*Separate Ways* edited to the arcade tape (the tape is a shortened, faded edit of the album track) makes Journey's
+music stereo; the cabinet's deck was stereo too.
+
+**Notes:**
+
+- Needs a MiSTer main binary with MRA file mounting (`<file type="s">` in the MRA; in Main_MiSTer since 2026-10-30).
+  On an older one, update Main, or load the WAV by hand from the OSD (**Tape**, shown for these two games).
+- Journey switches the tape on in attract mode and for its music section in the game; the service menu has a tape
+  test. Two Tigers runs it during play.
+- The tape is mixed at MAME's level (a quarter of full scale against the game's sound).
 
 ---
 

@@ -25,7 +25,7 @@
     <joystick>4-way</joystick>
     <special_controls></special_controls>
     <num_buttons>1</num_buttons>
-    <buttons names="Button 1,-,-,-,Coin,Start 1P,Start 2P,Pause,-,-,-,-" default="A,Select,Start,R,L"/>
+    <buttons names="Button 1,-,-,-,Coin,Start 1P,Start 2P,Pause,-,-,-,-,Service Mode,Service,Tilt,-,-,-,-,-,-,-" default="A,Select,Start,R,L"/>
 
     <switches default="FD">
         <dip name="Coin Meters" bits="0" ids="2,1"/>
@@ -80,6 +80,7 @@
     <!-- Index 4: NVRAM -->
     <nvram index="4" size="2048"></nvram>
 
+    <file type="s" index="0" path="sepways.wav" delay="1"/>
     <remark>Journey (Bally Midway)</remark>
     <mratimestamp>20261018000000</mratimestamp>
 </misterromdescription>

@@ -25,7 +25,7 @@
     <joystick>buttons only</joystick>
     <special_controls></special_controls>
     <num_buttons>7</num_buttons>
-    <buttons names="Hold 1,Hold 2,Hold 3,Hold 4,Coin,Deal,-,Pause,Hold 5,Stand,Cancel,-" default="A,B,X,Y,Select,Start,L,R"/>
+    <buttons names="Hold 1,Hold 2,Hold 3,Hold 4,Coin,Deal,-,Pause,Hold 5,Stand,Cancel,-,Service Mode,Service,-,Key In,Key Out,Payout,Door 1 Open,Door 1 Lock,Door 2 Open,Door 2 Lock" default="A,B,X,Y,Select,Start,L,R"/>
 
     <switches default="67">
         <dip name="Hopper" bits="0" ids="Miser On,Relay Pulse"/>

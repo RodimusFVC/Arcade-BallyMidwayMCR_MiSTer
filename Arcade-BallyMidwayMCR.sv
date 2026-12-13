@@ -45,7 +45,8 @@ wire  [7:0] ioctl_index;
 wire [26:0] ioctl_addr27;                     // hps_io's full address: the artwork download can pass 32 MB
 wire [24:0] ioctl_addr = ioctl_addr27[24:0];  // every other ioctl user
 wire  [7:0] ioctl_dout;
-wire [15:0] joystick_0, joystick_1, joystick_2, joystick_3;
+wire [31:0] joystick_0;                       // [25:16] = player 1's operator slots (Service Mode ... Door 2 Lock)
+wire [15:0] joystick_1, joystick_2, joystick_3;
 wire [21:0] gamma_bus;
 wire        direct_video;
 wire        video_rotated;
@@ -159,12 +160,14 @@ localparam CONF_STR = {
 	"P3OJ,Pause when OSD is open,On,Off;",
 	"P3OK,Dim video after 10s,On,Off;",
 	"-;",
+	"H4S0,WAV,Tape;",
+	"H4-;",
 	"OR,Autosave NVRAM,On,Off;",
 	"-;",
 	"DIP;",
 	"-;",
 	"R0,Reset;",
-	"J1,Button 1,Button 2,Button 3,Button 4,Coin,Start 1P,Start 2P,Pause,Button 5,Button 6,Button 7,Button 8;",
+	"J1,Button 1,Button 2,Button 3,Button 4,Coin,Start 1P,Start 2P,Pause,Button 5,Button 6,Button 7,Button 8,Service Mode,Service,Tilt,Key In,Key Out,Payout,Door 1 Open,Door 1 Lock,Door 2 Open,Door 2 Lock;",
 	"jn,A,B,X,Y,Select,Start,R,L;",
 	"V,v",`BUILD_DATE
 };
@@ -175,6 +178,16 @@ wire  [7:0] paddle [4];
 wire  [8:0] spinner [4];
 wire [24:0] ps2_mouse;
 wire        no_analog = (cfg[5] == 8'd0) && (cfg[6] == 8'd0) && (cfg[7] == 8'd0);   // hides Game Options
+
+// tape deck (Journey, Two Tigers): rtl/dispatcher/mcr_tape.sv; power-on reset only, so a game reset keeps the tape
+wire        tape_game, tape_run;
+wire        tape_mounted, tape_rd, tape_ack;
+wire [63:0] tape_size;
+wire [31:0] tape_lba [1];
+wire [13:0] tape_baddr;                      // hps_io byte address (one 512-byte block per request: [8:0])
+wire  [7:0] tape_bdout;
+wire        tape_bwr;
+wire [15:0] tape_l, tape_r;
 
 hps_io #(.CONF_STR(CONF_STR)) hps_io
 (
@@ -189,7 +202,7 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 
 	.buttons(buttons),
 	.status(status),
-	.status_menumask({no_analog, ~art_avail, no_analog & ~art_avail, direct_video}),
+	.status_menumask({~tape_game, no_analog, ~art_avail, no_analog & ~art_avail, direct_video}),
 
 	.ioctl_download(ioctl_download),
 	.ioctl_upload(ioctl_upload),
@@ -212,7 +225,21 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 	.paddle_0(paddle[0]), .paddle_1(paddle[1]), .paddle_2(paddle[2]), .paddle_3(paddle[3]),
 	.spinner_0(spinner[0]), .spinner_1(spinner[1]), .spinner_2(spinner[2]), .spinner_3(spinner[3]),
 	.ps2_mouse(ps2_mouse),
-	.ps2_key(ps2_key)
+	.ps2_key(ps2_key),
+
+	// tape deck: slot 0 = the tape (mono or stereo WAV)
+	.img_mounted(tape_mounted),
+	.img_readonly(),
+	.img_size(tape_size),
+	.sd_lba(tape_lba),
+	.sd_blk_cnt('{6'd0}),
+	.sd_rd(tape_rd),
+	.sd_wr(1'b0),
+	.sd_ack(tape_ack),
+	.sd_buff_addr(tape_baddr),
+	.sd_buff_dout(tape_bdout),
+	.sd_buff_din('{8'd0}),
+	.sd_buff_wr(tape_bwr)
 );
 
 ////////////////////   CLOCKS   ///////////////////
@@ -272,7 +299,10 @@ wire kb_door1o = kbx[5], kb_door1l = kbx[6], kb_door2o = kbx[7], kb_door2l = kbx
 
 //////////////////  Arcade Buttons/Interfaces   ///////////////////////////
 
-// Joystick bits: 0 R, 1 L, 2 D, 3 U, 4-7 Btn 1-4, 8 Coin, 9 Start 1P, 10 Start 2P, 11 Pause, 12-15 Btn 5-8
+// Joystick bits: 0 R, 1 L, 2 D, 3 U, 4-7 Btn 1-4, 8 Coin, 9 Start 1P, 10 Start 2P, 11 Pause, 12-15 Btn 5-8,
+// player 1 only: 16 Service Mode, 17 Service, 18 Tilt, 19 Key In, 20 Key Out, 21 Payout, 22-25 Door 1 Open / Lock,
+// Door 2 Open / Lock (operator inputs: unmapped pad slots, OR'd with their keyboard keys)
+wire [9:0] op_pad = joystick_0[25:16];
 wire [3:0] dir1_raw = {joystick_0[3] | kb_up, joystick_0[2] | kb_down, joystick_0[1] | kb_left, joystick_0[0] | kb_right};
 wire [3:0] dir2_raw = joystick_1[3:0];
 wire [3:0] dir1, dir2;   // {U, D, L, R}
@@ -293,17 +323,19 @@ ctl_stick_dirs #(.MODE(1), .THRESH(7'd64)) u_rs_dir1(.stick(rstick[1]), .dir(rs_
 /* verilator lint_off UNUSED */
 wire [35:0] ids;                                    // ids[22] (9 only) replaced by kb_service (9 or F2)
 /* verilator lint_on UNUSED */
-ctl_ids u_ids(.joy0(joystick_0), .joy1(joystick_1), .kb(kb), .dir1(dir1), .dir2(dir2),
+ctl_ids u_ids(.joy0(joystick_0[15:0]), .joy1(joystick_1), .kb(kb), .dir1(dir1), .dir2(dir2),
 	.coin1(joystick_0[8] | kb[8]), .coin2(joystick_1[8] | kb[9]), .coin3(joystick_2[8]), .ctl(ids));
 wire [63:0] ctl =
 {
 	4'd0,                                           // 63-60 reserved
-	kb_door2l, kb_door2o, kb_door1l, kb_door1o,     // 59-56 Draw Poker doors (lock / open)
-	kb_payout, kb_keyout, kb_keyin,                 // 55-53 Draw Poker payout, key out, key in
+	kb_door2l | op_pad[9], kb_door2o | op_pad[8],   // 59-58 Draw Poker door 2 lock / open
+	kb_door1l | op_pad[7], kb_door1o | op_pad[6],   // 57-56 Draw Poker door 1 lock / open
+	kb_payout | op_pad[5], kb_keyout | op_pad[4],   // 55-54 Draw Poker payout, key out
+	kb_keyin | op_pad[3],                           // 53 Draw Poker key in
 	joystick_0[15:14],                              // 52-51 P1 Btn 8-7
 	joystick_3[5:4],                                // 50-49 P4 Btn 2-1
 	joystick_2[5],                                  // 48 P3 Btn 2
-	kb_service1,                                    // 47 service credit
+	kb_service1 | op_pad[1],                        // 47 service credit
 	1'b0,                                           // 46 reserved
 	joystick_3[9],                                  // 45 start 4
 	joystick_3[8],                                  // 44 coin 4
@@ -315,8 +347,9 @@ wire [63:0] ctl =
 	rs_dir[1][0], rs_dir[1][1], rs_dir[1][2], rs_dir[1][3],   // 31 P2 right stick R, 30 L, 29 D, 28 U
 	rs_dir[0][0], rs_dir[0][1], rs_dir[0][2], rs_dir[0][3],   // 27 P1 right stick R, 26 L, 25 D, 24 U (Wacko fire)
 	ids[23],                                        // 23 coin 3
-	kb_service,                                     // 22 service (test switch: 9 or F2)
-	ids[21:0]                                       // 21 tilt, 20-19 starts, 18-17 coins, 16-1 pads, 0 none
+	kb_service | op_pad[0],                         // 22 service (test switch: 9 or F2)
+	ids[21] | op_pad[2],                            // 21 tilt
+	ids[20:0]                                       // 20-19 starts, 18-17 coins, 16-1 pads, 0 none
 };
 
 // DIP switches arrive from the OSD via ioctl index 254
@@ -453,6 +486,16 @@ arcade_video #(512,24) arcade_video
 	.fx(status[18:16])
 );
 
+///////////////                 Tape                   ////////////////
+
+mcr_tape #(.CLK_HZ(80_000_000), .AW(13)) tape
+(
+	.clk(CLK_SYS), .reset(RESET), .pause(pause_cpu), .run(tape_run),
+	.img_mounted(tape_mounted), .img_size(tape_size), .sd_lba(tape_lba[0]), .sd_rd(tape_rd), .sd_ack(tape_ack),
+	.sd_buff_addr(tape_baddr[8:0]), .sd_buff_dout(tape_bdout), .sd_buff_wr(tape_bwr),
+	.out_l(tape_l), .out_r(tape_r)
+);
+
 ///////////////                 Board                  ////////////////
 
 wire [7:0] op0;
@@ -525,7 +568,11 @@ ballymidwaymcr_dispatcher board
 	.audio_l(audio_l),
 	.audio_r(audio_r),
 	.op0(op0),
-	.wd_reset()
+	.wd_reset(),
+	.tape_game(tape_game),
+	.tape_run(tape_run),
+	.tape_l(tape_l),
+	.tape_r(tape_r)
 );
 
 assign ioctl_upload_req = ~status[27] & ~ioctl_download;

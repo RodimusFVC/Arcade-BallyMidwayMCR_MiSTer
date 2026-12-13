@@ -25,7 +25,7 @@
     <joystick>trackball (move): left stick, D-pad or mouse + right stick (fire, 4-way)</joystick>
     <special_controls></special_controls>
     <num_buttons>0</num_buttons>
-    <buttons names="-,-,-,-,Coin,Start 1P,Start 2P,Pause,-,-,-,-" default="Select,Start,R,L"/>
+    <buttons names="-,-,-,-,Coin,Start 1P,Start 2P,Pause,-,-,-,-,Service Mode,Service,Tilt,-,-,-,-,-,-,-" default="Select,Start,R,L"/>
 
     <switches default="3F">
         <dip name="Cabinet" bits="6" ids="Upright,Cocktail"/>

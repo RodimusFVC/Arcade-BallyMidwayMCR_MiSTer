@@ -25,7 +25,7 @@
     <joystick>4-way</joystick>
     <special_controls></special_controls>
     <num_buttons>2</num_buttons>
-    <buttons names="Button 1,Button 2,-,-,Coin,-,-,Pause,-,-,-,-" default="A,B,Select,L"/>
+    <buttons names="Button 1,Button 2,-,-,Coin,-,-,Pause,-,-,-,-,Service Mode,Service,Tilt,-,-,-,-,-,-,-" default="A,B,Select,L"/>
 
     <switches default="EF">
         <dip name="Bonus" bits="0,1" ids="Unused,After 20 racks,None,After 10 racks"/>

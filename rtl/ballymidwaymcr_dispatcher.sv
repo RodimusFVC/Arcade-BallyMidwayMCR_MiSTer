@@ -77,7 +77,13 @@ module ballymidwaymcr_dispatcher
     output     [15:0] audio_l,
     output     [15:0] audio_r,
     output      [7:0] op0,
-    output            wd_reset
+    output            wd_reset,
+
+    // tape deck (rtl/dispatcher/mcr_tape.sv): Journey cassette motor = op4 D0, Two Tigers 8-track = op4 D1
+    output            tape_game,
+    output            tape_run,
+    input      [15:0] tape_l,
+    input      [15:0] tape_r
 );
 
     // ------------------------------------------------------------ clock enables
@@ -422,8 +428,15 @@ module ballymidwaymcr_dispatcher
         s = 17'($signed(x)) + 17'(y);
         sat_add = (s > 17'sd32767) ? 16'h7FFF : (s < -17'sd32768) ? 16'h8000 : s[15:0];
     endfunction
-    assign audio_l = tcs ? tcs_audio : snt ? sat_add(ssio_l, snt_audio) : ssio_l;
-    assign audio_r = tcs ? tcs_audio : snt ? sat_add(ssio_r, snt_audio) : ssio_r;
+    wire [15:0] brd_l = tcs ? tcs_audio : snt ? sat_add(ssio_l, snt_audio) : ssio_l;
+    wire [15:0] brd_r = tcs ? tcs_audio : snt ? sat_add(ssio_r, snt_audio) : ssio_r;
+
+    // tape at a quarter of full scale against the SSIO's full scale
+    wire journey_io = cfg_io == 8'd7, twotiger_io = cfg_io == 8'd5;
+    assign tape_game  = journey_io | twotiger_io;
+    assign tape_run   = (journey_io & op4[0]) | (twotiger_io & op4[1]);
+    assign audio_l = tape_game ? sat_add(brd_l, $signed(tape_l) >>> 2) : brd_l;
+    assign audio_r = tape_game ? sat_add(brd_r, $signed(tape_r) >>> 2) : brd_r;
 
 
 

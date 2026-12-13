@@ -25,7 +25,7 @@
     <joystick>2-way</joystick>
     <special_controls></special_controls>
     <num_buttons>2</num_buttons>
-    <buttons names="Button 1,Button 2,-,-,Coin,Start 1P,Start 2P,Pause,-,-,-,-" default="A,B,Select,Start,R,L"/>
+    <buttons names="Button 1,Button 2,-,-,Coin,Start 1P,Start 2P,Pause,-,-,-,-,Service Mode,Service,Tilt,-,-,-,-,-,-,-" default="A,B,Select,Start,R,L"/>
 
     <switches default="FD">
         <dip name="Coin Meters" bits="0" ids="2,1"/>

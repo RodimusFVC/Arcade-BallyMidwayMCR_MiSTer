@@ -25,7 +25,7 @@
     <joystick>analog stick X (one per player)</joystick>
     <special_controls></special_controls>
     <num_buttons>4</num_buttons>
-    <buttons names="Button 1,Button 2,Button 3,-,Coin,Start 1P,Start 2P,Pause,Dogfight Start,-,-,-" default="A,B,X,Select,Start,R,L,Y"/>
+    <buttons names="Button 1,Button 2,Button 3,-,Coin,Start 1P,Start 2P,Pause,Dogfight Start,-,-,-,Service Mode,Service,Tilt,-,-,-,-,-,-,-" default="A,B,X,Select,Start,R,L,Y"/>
 
     <switches default="FC">
         <dip name="Shot Speed" bits="0" ids="Slow,Fast"/>
@@ -148,6 +148,7 @@
         <part name="two_tigers_bezel.png"/>
     </rom>
 
+    <file type="s" index="0" path="twotiger.wav" delay="1"/>
     <remark>Two Tigers (Bally Midway)</remark>
     <mratimestamp>20261018000000</mratimestamp>
 </misterromdescription>
