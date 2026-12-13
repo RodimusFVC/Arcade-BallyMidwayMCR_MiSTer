@@ -156,7 +156,8 @@ games/
 
 - **Journey:** `sepways.wav` from MAME's `journey.zip` samples, unzipped.
 - **Two Tigers:** must be **one stereo file**. MAME's `twotiger.zip` keeps the 8-track as two mono files
-  (`left.wav`, `right.wav`); merge them once with `wav_stereo_merge.py` (RodimusCoresMaster `tools/`, Python 3):
+  (`left.wav`, `right.wav`); merge them once with `wav_stereo_merge.py` (in the release's `tools/` folder; Python 3, no extra packages): put it next to MAME's
+  `twotiger.zip` and run
 
   ```bash
   python3 wav_stereo_merge.py twotiger.zip:left.wav twotiger.zip:right.wav twotiger.wav
