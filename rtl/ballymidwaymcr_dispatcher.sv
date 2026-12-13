@@ -13,7 +13,7 @@
 //  clk / 16 = 5 MHz;
 //  SSIO: ce_8m = clk / 10 = 8 MHz, ce_2m = clk / 40 = 2 MHz (16 MHz crystal / 2, / 8).
 //
-//  ioctl index 0 (tools/make_mra.py): 00000 main CPU (64K) | 10000 SSIO (16K) | 14000 lamp PROM | 14040 SSIO PROM |
+//  ioctl index 0 (tools/gen_mra.py): 00000 main CPU (64K) | 10000 SSIO (16K) | 14000 lamp PROM | 14040 SSIO PROM |
 //                                     18000 background (32K) | 20000 sprites (128K) | 40000 SNT / TCS (32K)
 //
 //============================================================================
