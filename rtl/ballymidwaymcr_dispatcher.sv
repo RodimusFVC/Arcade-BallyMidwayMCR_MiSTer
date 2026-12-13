@@ -170,19 +170,60 @@ module ballymidwaymcr_dispatcher
         .busy(m6809_0_o.busy), .drive(m6809_0_o.drive)
     );
 
-    // Turbo Cheap Squeak PIA: chips-repo pia6821
-    chip_pool_pkg::pia6821_i_t pia6821_0_i;
-    chip_pool_pkg::pia6821_o_t pia6821_0_o;
-    pia6821 pia6821_0
+    // PIAs (chips-repo pia6821): pia6821_0 = the Turbo Cheap Squeak's or Squawk n Talk PIA1 (never in one set),
+    // pia6821_1 = Squawk n Talk PIA2
+    chip_pool_pkg::pia6821_i_t pia6821_i [2];
+    chip_pool_pkg::pia6821_o_t pia6821_o [2];
+    chip_pool_pkg::pia6821_i_t pia6821_0_i, pia6821_1_i;
+    chip_pool_pkg::pia6821_o_t pia6821_0_o, pia6821_1_o;
+    assign pia6821_i[0] = pia6821_0_i;  assign pia6821_i[1] = pia6821_1_i;
+    assign pia6821_0_o = pia6821_o[0];  assign pia6821_1_o = pia6821_o[1];
+    genvar gpi;
+    generate
+        for (gpi = 0; gpi < 2; gpi = gpi + 1) begin : g_pia6821
+            pia6821 u
+            (
+                .clk(clk), .rst(pia6821_i[gpi].rst), .ce(pia6821_i[gpi].ce), .cs(pia6821_i[gpi].cs), .rw(pia6821_i[gpi].rw),
+                .rs(pia6821_i[gpi].rs), .din(pia6821_i[gpi].din), .dout(pia6821_o[gpi].dout),
+                .irqa(pia6821_o[gpi].irqa), .irqb(pia6821_o[gpi].irqb),
+                .pa_i(pia6821_i[gpi].pa_i), .pa_pins(pia6821_i[gpi].pa_pins), .pa_o(pia6821_o[gpi].pa_o), .pa_oe(pia6821_o[gpi].pa_oe),
+                .ca1(pia6821_i[gpi].ca1), .ca2_i(pia6821_i[gpi].ca2_i), .ca2_o(pia6821_o[gpi].ca2_o), .ca2_oe(pia6821_o[gpi].ca2_oe),
+                .pb_i(pia6821_i[gpi].pb_i), .pb_o(pia6821_o[gpi].pb_o), .pb_oe(pia6821_o[gpi].pb_oe),
+                .cb1(pia6821_i[gpi].cb1), .cb2_i(pia6821_i[gpi].cb2_i), .cb2_o(pia6821_o[gpi].cb2_o), .cb2_oe(pia6821_o[gpi].cb2_oe)
+            );
+        end
+    endgenerate
+
+    // Squawk n Talk CPU: MC6802 (its 128-byte RAM inside), chips-repo m6800sv
+    chip_pool_pkg::m680x_i_t m6800_0_i;
+    chip_pool_pkg::m680x_o_t m6800_0_o;
+    m6800sv #(.MODEL("MC6802")) m6800_0
     (
-        .clk(clk), .rst(pia6821_0_i.rst), .ce(pia6821_0_i.ce), .cs(pia6821_0_i.cs), .rw(pia6821_0_i.rw),
-        .rs(pia6821_0_i.rs), .din(pia6821_0_i.din), .dout(pia6821_0_o.dout),
-        .irqa(pia6821_0_o.irqa), .irqb(pia6821_0_o.irqb),
-        .pa_i(pia6821_0_i.pa_i), .pa_pins(pia6821_0_i.pa_pins), .pa_o(pia6821_0_o.pa_o), .pa_oe(pia6821_0_o.pa_oe),
-        .ca1(pia6821_0_i.ca1), .ca2_i(pia6821_0_i.ca2_i), .ca2_o(pia6821_0_o.ca2_o), .ca2_oe(pia6821_0_o.ca2_oe),
-        .pb_i(pia6821_0_i.pb_i), .pb_o(pia6821_0_o.pb_o), .pb_oe(pia6821_0_o.pb_oe),
-        .cb1(pia6821_0_i.cb1), .cb2_i(pia6821_0_i.cb2_i), .cb2_o(pia6821_0_o.cb2_o), .cb2_oe(pia6821_0_o.cb2_oe)
+        .clk(clk), .cen4(m6800_0_i.cen4), .reset_n(m6800_0_i.reset_n), .halt_n(m6800_0_i.halt_n),
+        .mr(m6800_0_i.mr), .re(m6800_0_i.re), .irq_n(m6800_0_i.irq_n), .nmi_n(m6800_0_i.nmi_n),
+        .d(m6800_0_i.d), .a(m6800_0_o.a), .dout(m6800_0_o.dout), .rw(m6800_0_o.rw), .vma(m6800_0_o.vma),
+        .ba(m6800_0_o.ba), .e(m6800_0_o.e), .q(m6800_0_o.q), .x_cs(m6800_0_o.x_cs), .rom_a(), .rom_d(8'hFF),
+        .p1_in(8'hFF), .p2_in(5'h1F), .p3_in(8'hFF), .p4_in(8'hFF), .is3_n(1'b1), .p1_out(), .p1_ddr(), .p2_out(),
+        .p2_ddr(), .p3_out(), .p3_ddr(), .p4_out(), .p4_ddr(), .os3_n(), .mode()
     );
+    assign m6800_0_o.os3_n = 1'b1;  assign m6800_0_o.rom_a = '0;
+    assign m6800_0_o.p1_out = 8'h00;  assign m6800_0_o.p2_out = 8'h00;  assign m6800_0_o.p3_out = 8'h00;
+    assign m6800_0_o.p4_out = 8'h00;  assign m6800_0_o.p5_out = 8'h00;  assign m6800_0_o.p6_out = 8'h00;
+    assign m6800_0_o.p7_out = 8'h00;  assign m6800_0_o.p1_ddr = 8'h00;  assign m6800_0_o.p2_ddr = 8'h00;
+    assign m6800_0_o.p3_ddr = 8'h00;  assign m6800_0_o.p4_ddr = 8'h00;  assign m6800_0_o.p5_ddr = 8'h00;
+    assign m6800_0_o.p6_ddr = 8'h00;  assign m6800_0_o.p7_ddr = 8'h00;
+
+    // Squawk n Talk speech: TMS5200 at 640 kHz, chips-repo tms5220 behind its /RS /WS pin front end
+    chip_pool_pkg::tms5220rsws_i_t tms5220rsws_0_i;
+    chip_pool_pkg::tms5220rsws_o_t tms5220rsws_0_o;
+    wire signed [15:0] tms5220rsws_0_audio;
+    tms5220_rsws #(.CLK_HZ(80000000), .TMS_HZ(640000), .TMS5200(1'b1)) tms5220rsws_0
+    (
+        .clk(clk), .reset(tms5220rsws_0_i.reset), .pause(tms5220rsws_0_i.pause),
+        .rs_n(tms5220rsws_0_i.rs_n), .ws_n(tms5220rsws_0_i.ws_n), .d_in(tms5220rsws_0_i.d_in), .d_out(tms5220rsws_0_o.d_out),
+        .ready_n(tms5220rsws_0_o.ready_n), .int_n(tms5220rsws_0_o.int_n), .audio(tms5220rsws_0_audio)
+    );
+    assign tms5220rsws_0_o.audio = tms5220rsws_0_audio;
 
     /////////////////////////////  Shared ROM blocks  /////////////////////////////
 
@@ -218,13 +259,14 @@ module ballymidwaymcr_dispatcher
         .clock_b(clk), .address_b(rom2_a), .data_b(8'h00), .wren_b(1'b0), .q_b(rom2_d)
     );
 
-    // rom3: sprites, ioctl 20000-3FFFF
+    // rom3: sprites, ioctl 20000-3FFFF; port A is the Squawk n Talk program port when not loading (its program sits in
+    // the top half: 30000-3FFFF, the Squawk n Talk sets have 64K of sprites)
     wire        load_rom3 = ioctl_wr0 && (ioctl_addr[24:17] == 8'd1);
-    wire [16:0] rom3_a;
-    wire  [7:0] rom3_d;
+    wire [16:0] rom3_a, snt_rom_a;
+    wire  [7:0] rom3_d, snt_rom_d;
     dpram_dc #(.widthad_a(17)) rom3
     (
-        .clock_a(clk), .address_a(ioctl_addr[16:0]), .data_a(ioctl_dout), .wren_a(load_rom3), .q_a(),
+        .clock_a(clk), .address_a(load_rom3 ? ioctl_addr[16:0] : snt_rom_a), .data_a(ioctl_dout), .wren_a(load_rom3), .q_a(snt_rom_d),
         .clock_b(clk), .address_b(rom3_a), .data_b(8'h00), .wren_b(1'b0), .q_b(rom3_d)
     );
 
@@ -356,13 +398,32 @@ module ballymidwaymcr_dispatcher
     (
         .clk(clk), .reset(reset | cpu_wd | ~tcs), .pause(pause), .op4(op4),
         .rom_a(tcs_rom_a), .rom_d(rom2_d), .audio(tcs_audio),
-        .m6809_i(m6809_0_i), .m6809_o(m6809_0_o), .pia_i(pia6821_0_i), .pia_o(pia6821_0_o),
+        .m6809_i(m6809_0_i), .m6809_o(m6809_0_o), .pia_i(tcs_pia_i), .pia_o(pia6821_0_o),
         .pr_i(tcs_pr5_i), .pr_o(pool_o[5])
     );
     assign rom2_a     = tcs ? tcs_rom_a : ssio_rom2_a;
     assign pool_i[5]  = tcs ? tcs_pr5_i : ssio_pr5_i;
-    assign audio_l    = tcs ? tcs_audio : ssio_l;
-    assign audio_r    = tcs ? tcs_audio : ssio_r;
+
+    // Squawk n Talk (cfg byte 150 [1], Discs of Tron Environmental): mono, added to the SSIO's two channels
+    wire               snt = cfg_snd[1];
+    wire signed [15:0] snt_audio;
+    chip_pool_pkg::pia6821_i_t tcs_pia_i, snt_pia1_i;
+    snt snt_board
+    (
+        .clk(clk), .reset(reset | cpu_wd | ~snt), .pause(pause), .op4(op4),
+        .rom_a(snt_rom_a), .rom_d(snt_rom_d), .audio(snt_audio),
+        .m6800_i(m6800_0_i), .m6800_o(m6800_0_o), .pia1_i(snt_pia1_i), .pia1_o(pia6821_0_o),
+        .pia2_i(pia6821_1_i), .pia2_o(pia6821_1_o), .tms_i(tms5220rsws_0_i), .tms_o(tms5220rsws_0_o)
+    );
+    assign pia6821_0_i = tcs ? tcs_pia_i : snt_pia1_i;
+
+    function automatic [15:0] sat_add(input [15:0] x, input signed [15:0] y);
+        logic signed [16:0] s;
+        s = 17'($signed(x)) + 17'(y);
+        sat_add = (s > 17'sd32767) ? 16'h7FFF : (s < -17'sd32768) ? 16'h8000 : s[15:0];
+    endfunction
+    assign audio_l = tcs ? tcs_audio : snt ? sat_add(ssio_l, snt_audio) : ssio_l;
+    assign audio_r = tcs ? tcs_audio : snt ? sat_add(ssio_r, snt_audio) : ssio_r;
 
 
 

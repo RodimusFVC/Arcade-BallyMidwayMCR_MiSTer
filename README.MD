@@ -91,7 +91,7 @@ Draw Poker: Stand and Cancel have no default pad button (map them in the core's 
 
 ## Features
 
-- Arcade-accurate CPU timing (Z80 main CPU, Super Sound I/O board; Demolition Derby: Turbo Cheap Squeak sound board)
+- Arcade-accurate CPU timing (Z80 main CPU, Super Sound I/O board; Demolition Derby: Turbo Cheap Squeak sound board; Discs of Tron Environmental: Squawk n Talk speech board)
 - Game settings and high scores kept in the game's own NVRAM (Autosave NVRAM, on by default)
 - MAME artwork with the `_artwork` MRAs (Demolition Derby, Discs Of Tron, Domino Man, Journey, Kick, Kozmik Kroozr, Satan's Hollow, Solar Fox, Tapper, Timber, Tron, Two Tigers, Wacko)
 - Flip Screen option: the whole picture turned 180° in the core (HDMI and analog)
