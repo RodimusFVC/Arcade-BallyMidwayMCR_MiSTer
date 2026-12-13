@@ -142,7 +142,8 @@ module ballymidwaymcr_dispatcher
         .clk(clk), .reset_n(ctc_0_i.reset_n), .ce(ctc_0_i.ce),
         .wr_stb(ctc_0_i.wr_stb), .wsel(ctc_0_i.wsel), .wdata(ctc_0_i.wdata), .rsel(ctc_0_i.rsel), .dout(ctc_0_o.dout),
         .trg(ctc_0_i.trg), .trg_en(ctc_0_i.trg_en),
-        .inta(ctc_0_i.inta), .reti(ctc_0_i.reti), .int_n(ctc_0_o.int_n), .ack_vector(ctc_0_o.ack_vector), .zc_to(ctc_0_o.zc_to)
+        .inta(ctc_0_i.inta), .reti(ctc_0_i.reti), .int_n(ctc_0_o.int_n), .ack_vector(ctc_0_o.ack_vector), .zc_to(ctc_0_o.zc_to),
+        .iei(~ctc_0_i.iei_n), .ieo(ctc_0_o.ieo), .ack_oe(ctc_0_o.ack_oe)
     );
 
     chip_pool_pkg::ay8910_i_t [1:0] ssio_ay_i, ay_i;

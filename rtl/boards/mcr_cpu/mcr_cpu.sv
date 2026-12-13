@@ -285,6 +285,7 @@ module mcr_cpu
     assign ctc_0_i.trg_en  = ~pause;
     assign ctc_0_i.inta    = inta_stb;
     assign ctc_0_i.reti    = reti_stb;
+    assign ctc_0_i.iei_n   = 1'b0;          // the only daisy-chain device on the main CPU: top of the chain (IEI high)
     assign ctc_do    = ctc_0_o.dout;
     assign ctc_int_n = ctc_0_o.int_n;
     assign ctc_vec   = ctc_0_o.ack_vector;

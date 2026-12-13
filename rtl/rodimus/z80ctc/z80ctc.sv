@@ -17,6 +17,17 @@
 //     forced 0; channel n acknowledges with vector + 2n.
 //   * Daisy: channel 0 highest.  A channel in service (IEO) blocks itself and
 //     every lower-priority channel until RETI.
+//  Daisy chain (2026-12-12, lockstep-verified against MAME z80ctc.cpp + z80daisy.cpp, verify/):
+//   * INT = some channel pending ahead of the first channel in service, gated by IEI.
+//   * IEO = IEI and no channel in service, and low during inta while this CTC requests.
+//   * inta (1 clk): if IEI and INT, the first pending channel goes in service and ack_oe <= 1 (drive
+//     ack_vector during that INTA cycle); otherwise ack_oe <= 0. ack_vector is latched at every inta.
+//   * reti (1 clk): if IEI, the first channel in service leaves service.
+//   * inta / reti act on the state before the clock; a terminal count or trigger in the same clock lands
+//     after them (a new request).
+//  iei = 1 and no inta / reti: identical to the 2026-10-31 version (md5 23a36930). Changed under acknowledge:
+//  a channel in service no longer requests INT for its own new terminal count before RETI (MAME), and an
+//  inta that finds no request leaves the channels alone.
 //  Timer down count is a real counter (prescaler 16/256 on ce), which reads back
 //  the same values as MAME's remaining-time calculation.
 //  Bus strobes are 1-clk pulses supplied by the caller.
@@ -39,8 +50,11 @@ module z80ctc (
 
     input             inta,        // 1-clk: interrupt acknowledge cycle started
     input             reti,        // 1-clk: RETI decoded on the bus
+    input             iei,         // daisy in: 1 = no higher-priority device in service (tie 1 = chain top)
+    output            ieo,         // daisy out, to the next device's iei
     output            int_n,
     output reg  [7:0] ack_vector,  // vector latched at inta, drive during INTA
+    output reg        ack_oe,      // 1: this CTC answered the last inta (drive ack_vector in that INTA)
     output reg  [3:0] zc_to        // ZC/TO pulse per channel
 );
     reg  [7:0] mode   [0:3];
@@ -59,11 +73,12 @@ module z80ctc (
     // daisy: INT is visible only from channels ahead of the first in-service one
     wire [3:0] ip = {ipend[3], ipend[2], ipend[1], ipend[0]};
     wire [3:0] is = {isvc[3],  isvc[2],  isvc[1],  isvc[0]};
-    wire       irq = (ip[0]) |
-                     (!is[0] && ip[1]) |
-                     (!is[0] && !is[1] && ip[2]) |
-                     (!is[0] && !is[1] && !is[2] && ip[3]);
-    assign int_n = ~irq;
+    wire       irq = (!is[0] && ip[0]) |
+                     (!is[0] && !is[1] && ip[1]) |
+                     (!is[0] && !is[1] && !is[2] && ip[2]) |
+                     (!is[0] && !is[1] && !is[2] && !is[3] && ip[3]);
+    assign int_n = ~(iei & irq);
+    assign ieo   = iei & ~(|is) & ~(inta & irq);
 
     integer i;
     reg [1:0] ack_ch;
@@ -89,9 +104,23 @@ module z80ctc (
             end
             vector <= 5'd0;
             ack_vector <= 8'h00;
+            ack_oe <= 1'b0;
             zc_to <= 4'd0;
         end else begin
             zc_to <= 4'd0;
+
+            // ---- daisy chain: the state before this clock ----
+            if (inta) begin
+                ack_vector <= {vector, ack_ch, 1'b0};
+                ack_oe     <= iei & irq;
+                if (iei && irq && ack_hit) begin
+                    ipend[ack_ch] <= 1'b0;
+                    isvc[ack_ch]  <= 1'b1;
+                end
+            end
+            if (reti && iei && reti_hit)
+                isvc[reti_ch] <= 1'b0;
+
             for (i = 0; i < 4; i = i + 1) begin
                 // ---- timer prescaler / down count ----
                 if (ce && run[i] && !waitt[i] && !mode[i][6]) begin
@@ -160,17 +189,6 @@ module z80ctc (
                     if (!wdata[7]) ipend[wsel] <= 1'b0;
                 end
             end
-
-            // ---- daisy chain ----
-            if (inta) begin
-                ack_vector <= {vector, ack_ch, 1'b0};
-                if (ack_hit) begin
-                    ipend[ack_ch] <= 1'b0;
-                    isvc[ack_ch]  <= 1'b1;
-                end
-            end
-            if (reti && reti_hit)
-                isvc[reti_ch] <= 1'b0;
         end
     end
 endmodule

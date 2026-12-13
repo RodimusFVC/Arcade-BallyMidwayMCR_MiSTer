@@ -400,8 +400,11 @@ assign art_fb = art_run & ~direct_video;
 
 wire rotate_ccw = ~game_flags[7];  // ROT270 sets rotate CCW, ROT90 sets CW
 wire no_rotate  = ~game_vert | status[12] | direct_video;
-wire flip       = 1'b0;           // Flip Screen is the board's own mirror (crt_flip), not the frame buffer's
-wire        sr_fb_en, sr_clk, sr_rd, sr_we;
+// Vertical sets on HDMI: our own turn that stays interlaced (each field writes only its own lines of the turned
+// picture, the other lines keep the previous field), fed by the board's raw picture. Flip Screen is the board's own
+// mirror (crt_flip), so the framebuffer never flips.
+assign video_rotated = ~no_rotate;
+wire        sr_fb_en, sr_rd, sr_we;
 wire  [4:0] sr_fb_format;
 wire [11:0] sr_fb_w, sr_fb_h;
 wire [31:0] sr_fb_base;
@@ -409,12 +412,14 @@ wire [13:0] sr_fb_stride;
 wire  [7:0] sr_burstcnt, sr_be;
 wire [28:0] sr_addr;
 wire [63:0] sr_din;
-screen_rotate screen_rotate
+mcr_field_rotate field_rotate
 (
-	.*,
+	.clk(CLK_SYS), .ce_pix(ce_pix),
+	.r(bd_r), .g(bd_g), .b(bd_b), .hblank(bd_hbl), .vblank(bd_vbl), .vs(bd_vs), .field(video_field),
+	.rotate_ccw(rotate_ccw), .no_rotate(no_rotate),
 	.FB_EN(sr_fb_en), .FB_FORMAT(sr_fb_format), .FB_WIDTH(sr_fb_w), .FB_HEIGHT(sr_fb_h),
-	.FB_BASE(sr_fb_base), .FB_STRIDE(sr_fb_stride),
-	.DDRAM_CLK(sr_clk), .DDRAM_BURSTCNT(sr_burstcnt), .DDRAM_ADDR(sr_addr), .DDRAM_DIN(sr_din),
+	.FB_BASE(sr_fb_base), .FB_STRIDE(sr_fb_stride), .FB_VBL(FB_VBL),
+	.DDRAM_BUSY(DDRAM_BUSY | art_ddr), .DDRAM_BURSTCNT(sr_burstcnt), .DDRAM_ADDR(sr_addr), .DDRAM_DIN(sr_din),
 	.DDRAM_BE(sr_be), .DDRAM_WE(sr_we), .DDRAM_RD(sr_rd)
 );
 
