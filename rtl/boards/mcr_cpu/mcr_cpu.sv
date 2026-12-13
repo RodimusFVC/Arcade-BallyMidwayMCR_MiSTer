@@ -413,6 +413,12 @@ module mcr_cpu
     assign pr_i[1].b_we   = 1'b0;
     wire [11:0] pcol1 = {pr_o[1].b_q[3:0], pr_o[0].b_q};    // 90009 {R, B, G}; others: [8:0] = 9-bit entry
     wire  [8:0] pcol  = pcol1[8:0];
+    // 91475 (Journey): each gun is c << 5 | c << 1, and a sprite pixel on an odd entry of colour group 3 (the
+    // sprite half of the palette) also gets the low bit of each nibble: the board's extra grey steps.
+    // Registered with the palette address, so it lines up with the clocked colour read.
+    wire j475 = (board == 2'd2);
+    reg  grey1;
+    always @(posedge clk) grey1 <= (spix[2:0] != 3'd0) && (pidx[5:4] == 2'b11) && pidx[0];
     // the pool palette is a clocked read: the index set up at phase 6 gives its colour at phase 7 = ce_pix
 
     always @(posedge clk) begin
@@ -423,6 +429,10 @@ module mcr_cpu
                 video_r <= 8'd0; video_g <= 8'd0; video_b <= 8'd0;
             end else if (mcr1) begin                        // 4-bit guns -> 8 bits (nibble repeated)
                 video_r <= {2{pcol1[11:8]}}; video_g <= {2{pcol1[3:0]}}; video_b <= {2{pcol1[7:4]}};
+            end else if (j475) begin
+                video_r <= {pcol[8:6], grey1, pcol[8:6], grey1};
+                video_g <= {pcol[2:0], grey1, pcol[2:0], grey1};
+                video_b <= {pcol[5:3], grey1, pcol[5:3], grey1};
             end else begin                                  // 3-bit resistor ladder -> 8 bits (bits repeated)
                 video_r <= {pcol[8:6], pcol[8:6], pcol[8:7]};
                 video_g <= {pcol[2:0], pcol[2:0], pcol[2:1]};

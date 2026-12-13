@@ -7,6 +7,7 @@
   <img src="Useful Information/Tron.png" width="260">
   <img src="Useful Information/Wacko.png" width="260">
   <img src="Useful Information/DiscsOfTron.png" width="260">
+  <img src="Useful Information/Journey.png" width="260">
   <img src="Useful Information/Tapper.png" width="260">
   <img src="Useful Information/DemolitionDerby.png" width="260">
   <img src="Useful Information/Timber.png" width="260">
@@ -55,7 +56,7 @@ This core targets MiSTer FPGA and aims for accurate gameplay behavior, video tim
 | Tron | 1982 | Action | `tron` | Tron (5/12), Tron (6/15), Tron (6/17), Tron (6/25), Tron (Germany) |
 | Wacko | 1982 | Shooter | `wacko` | – |
 | Discs Of Tron | 1983 | Shooter | `dotron` | Discs Of Tron (Environmental), Discs Of Tron (Environmental, Prototype, 8/9/83), Discs Of Tron (Upright, 9/22/83) |
-| Journey (not working yet: resets during its self test) | 1983 | Action | `journey` | – |
+| Journey (the cassette music track is not in yet) | 1983 | Action | `journey` | – |
 | Tapper | 1983 | Action | `tapper` | Tapper (Budweiser, 1/12/84), Tapper (Budweiser, 1/27/84 - Alternate Graphics), Tapper (Budweiser, 12/9/83), Tapper (Root Beer), Tapper (Suntory) |
 | Demolition Derby | 1984 | Driving | `demoderb` | Demolition Derby (Cocktail) |
 | Timber | 1984 | Action | `timber` | – |
