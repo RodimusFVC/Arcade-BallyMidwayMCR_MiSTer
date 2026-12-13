@@ -157,6 +157,33 @@ module ballymidwaymcr_dispatcher
         end
     endgenerate
 
+    // Turbo Cheap Squeak CPU: MC6809E (E / Q levels from the board), chips-repo m6809sv
+    chip_pool_pkg::m6809_i_t m6809_0_i;
+    chip_pool_pkg::m6809_o_t m6809_0_o;
+    m6809sv #(.MODEL("MC6809E")) m6809_0
+    (
+        .clk(clk), .cen4(1'b0), .e_in(m6809_0_i.e), .q_in(m6809_0_i.q), .reset_n(m6809_0_i.reset_n),
+        .halt_n(m6809_0_i.halt_n), .nmi_n(m6809_0_i.nmi_n), .firq_n(m6809_0_i.firq_n), .irq_n(m6809_0_i.irq_n),
+        .mrdy(1'b1), .dmabreq_n(1'b1), .tsc(1'b0), .d(m6809_0_i.d),
+        .a(m6809_0_o.a), .dout(m6809_0_o.dout), .rw(m6809_0_o.rw), .ba(m6809_0_o.ba), .bs(m6809_0_o.bs),
+        .e(m6809_0_o.e), .q(m6809_0_o.q), .lic(m6809_0_o.lic), .avma(m6809_0_o.avma),
+        .busy(m6809_0_o.busy), .drive(m6809_0_o.drive)
+    );
+
+    // Turbo Cheap Squeak PIA: chips-repo pia6821
+    chip_pool_pkg::pia6821_i_t pia6821_0_i;
+    chip_pool_pkg::pia6821_o_t pia6821_0_o;
+    pia6821 pia6821_0
+    (
+        .clk(clk), .rst(pia6821_0_i.rst), .ce(pia6821_0_i.ce), .cs(pia6821_0_i.cs), .rw(pia6821_0_i.rw),
+        .rs(pia6821_0_i.rs), .din(pia6821_0_i.din), .dout(pia6821_0_o.dout),
+        .irqa(pia6821_0_o.irqa), .irqb(pia6821_0_o.irqb),
+        .pa_i(pia6821_0_i.pa_i), .pa_pins(pia6821_0_i.pa_pins), .pa_o(pia6821_0_o.pa_o), .pa_oe(pia6821_0_o.pa_oe),
+        .ca1(pia6821_0_i.ca1), .ca2_i(pia6821_0_i.ca2_i), .ca2_o(pia6821_0_o.ca2_o), .ca2_oe(pia6821_0_o.ca2_oe),
+        .pb_i(pia6821_0_i.pb_i), .pb_o(pia6821_0_o.pb_o), .pb_oe(pia6821_0_o.pb_oe),
+        .cb1(pia6821_0_i.cb1), .cb2_i(pia6821_0_i.cb2_i), .cb2_o(pia6821_0_o.cb2_o), .cb2_oe(pia6821_0_o.cb2_oe)
+    );
+
     /////////////////////////////  Shared ROM blocks  /////////////////////////////
 
     // rom0: main CPU program, ioctl 00000-0FFFF (port A loads, port B = CPU)
@@ -179,9 +206,11 @@ module ballymidwaymcr_dispatcher
         .clock_b(clk), .address_b(rom1_a), .data_b(8'h00), .wren_b(1'b0), .q_b(rom1_d)
     );
 
-    // rom2: SSIO program, ioctl 10000-13FFF
+    // rom2: SSIO program, ioctl 10000-13FFF (Demolition Derby: the Turbo Cheap Squeak program C000-FFFF)
     wire        load_rom2 = ioctl_wr0 && (ioctl_addr[24:14] == 11'd4);
-    wire [13:0] rom2_a;
+    wire [13:0] rom2_a, ssio_rom2_a;
+    ram_pool_pkg::pram_i_t ssio_pr5_i;
+    wire [15:0] ssio_l, ssio_r;
     wire  [7:0] rom2_d;
     dpram_dc #(.widthad_a(14)) rom2
     (
@@ -235,9 +264,9 @@ module ballymidwaymcr_dispatcher
     );
 
     // Board RAM pool: 0 / 1 palette low / high 64, 2 battery RAM 2K, 3 sprite RAM 512, 4 video RAM 2K (CPU board),
-    // 5 sound RAM 1K (SSIO)
+    // 5 sound RAM 2K (SSIO 1K, or the Turbo Cheap Squeak 2K: never both)
     function automatic int ram_aw(input int n);
-        return (n < 2) ? 6 : (n == 2 || n == 4) ? 11 : (n == 3) ? 9 : 10;
+        return (n < 2) ? 6 : (n == 2 || n == 4 || n == 5) ? 11 : 9;
     endfunction
     ram_pool_pkg::pram_i_t [5:0] pool_i;
     ram_pool_pkg::pram_o_t [5:0] pool_o;
@@ -310,12 +339,30 @@ module ballymidwaymcr_dispatcher
     (
         .clk(clk), .reset(reset | cpu_wd), .pause(pause), .run(cfg_snd[0]), .ce_cpu(ce_2m), .ce_8m(ce_8m),
         .z80_1_i(ssio_z80_1_i), .z80_1_o(z80_1_o), .ay_i(ssio_ay_i), .ay_o(ay_o),
-        .rom2_a(rom2_a), .rom2_d(rom2_d),
-        .pr_i(pool_i[5]), .pr_o(pool_o[5]),
+        .rom2_a(ssio_rom2_a), .rom2_d(rom2_d),
+        .pr_i(ssio_pr5_i), .pr_o(pool_o[5]),
         .prom_we(ioctl_wr0 && (ioctl_addr[24:5] == 20'h00A02)), .prom_a(ioctl_addr[4:0]), .prom_d(ioctl_dout),
         .cmd(ssio_cmd), .status(ssio_status), .dip(ssio_dip),
-        .audio_l(audio_l), .audio_r(audio_r)
+        .audio_l(ssio_l), .audio_r(ssio_r)
     );
+
+    // Turbo Cheap Squeak (cfg byte 150 [2], Demolition Derby): its program sits in the SSIO ROM block and its RAM in
+    // the SSIO RAM block (the game's SSIO Z80 has no program); mono to both channels
+    wire               tcs = cfg_snd[2];
+    wire        [13:0] tcs_rom_a;
+    wire signed [15:0] tcs_audio;
+    ram_pool_pkg::pram_i_t tcs_pr5_i;
+    tcs tcs_board
+    (
+        .clk(clk), .reset(reset | cpu_wd | ~tcs), .pause(pause), .op4(op4),
+        .rom_a(tcs_rom_a), .rom_d(rom2_d), .audio(tcs_audio),
+        .m6809_i(m6809_0_i), .m6809_o(m6809_0_o), .pia_i(pia6821_0_i), .pia_o(pia6821_0_o),
+        .pr_i(tcs_pr5_i), .pr_o(pool_o[5])
+    );
+    assign rom2_a     = tcs ? tcs_rom_a : ssio_rom2_a;
+    assign pool_i[5]  = tcs ? tcs_pr5_i : ssio_pr5_i;
+    assign audio_l    = tcs ? tcs_audio : ssio_l;
+    assign audio_r    = tcs ? tcs_audio : ssio_r;
 
 
 

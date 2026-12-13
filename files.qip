@@ -10,8 +10,12 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/mcr_cpu/mcr_timing.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/mcr_vgen/vgen_91399.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/mcr_vgen/vgen_91464.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/ssio/ssio.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/tcs/tcs.sv
 
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/z80ctc/z80ctc.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/m6809sv/m6809sv_core.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/m6809sv/m6809sv.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/pia6821/pia6821.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/t80sv/t80sv_all.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/ay8910sv/ay8910sv.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/ay8910sv/ay8910sv_fleet.sv

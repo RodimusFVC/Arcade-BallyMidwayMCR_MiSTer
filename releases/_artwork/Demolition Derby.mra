@@ -58,7 +58,9 @@
         <part crc="c6f6604c" name="demo_drby_pro_1"/>
         <part crc="fa93b9d9" name="demo_drby_pro_2"/>
         <part crc="4e964883" name="demo_drby_pro_3"/>
-        <part repeat="0x4040">00</part>
+        <part crc="eca33b2c" name="tcs_u5.bin"/>
+        <part crc="3490289a" name="tcs_u4.bin"/>
+        <part repeat="0x40">00</part>
         <part crc="e1281ee9" name="82s123.12d"/>
         <part repeat="0x3FA0">00</part>
         <part crc="cf80be19" name="demo_derby_bg_06f.6f"/>
@@ -72,9 +74,6 @@
         <part crc="abfb9a8b" name="demo_derby_fg6_a7.a7"/>
         <part crc="801d9b86" name="demo_derby_fg3_a10.a10"/>
         <part crc="0ec3f60a" name="demo_derby_fg7_a9.a9"/>
-        <part repeat="0x4000">00</part>
-        <part crc="eca33b2c" name="tcs_u5.bin"/>
-        <part crc="3490289a" name="tcs_u4.bin"/>
     </rom>
 
     <!-- Index 4: NVRAM -->
